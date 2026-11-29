@@ -204,10 +204,13 @@ def fetch_via_apify(url: str) -> str:
     actor = config.get("apify.actor", "apify~website-content-crawler")
     body = {"startUrls": [{"url": url}], "maxCrawlPages": 1, "maxCrawlDepth": 0, "crawlerType": "cheerio",
             "saveMarkdown": True, "saveHtml": False, "removeCookieWarnings": True}
-    with c:
-        r = _post_with_retry(c, f"v2/acts/{actor}/run-sync-get-dataset-items",
-                             params={"timeout": int(config.get("apify.timeout_s", 120))}, json=body)
-        return apify_items_text(r.json())
+    c.close()
+    # The Sprites Apify connector only proxies the async run API (start, poll, read the dataset),
+    # not run-sync-get-dataset-items; discover.run_actor does exactly that, with cost caps and logging.
+    from . import discover
+    items = discover.run_actor(actor, body, purpose="watch", timeout_s=int(config.get("apify.timeout_s", 120)),
+                               memory_mb=1024, max_items=1)
+    return apify_items_text(items)
 
 
 def fetch_direct(url: str) -> str:

@@ -14,7 +14,7 @@ Flow, per vendor from the household's documents (subscriptions, contracts and bi
    `discover.auto_accept` is true.
 
 Apify API (https://docs.apify.com/api/v2):
-- POST v2/acts/<user>~<actor>/runs?timeout=&memory=&maxItems=&maxTotalChargeUsd=&waitForFinish=60
+- POST v2/actors/<user>~<actor>/runs (the Sprites Apify connector rejects the v2/acts alias)?timeout=&memory=&maxItems=&maxTotalChargeUsd=&waitForFinish=60
   starts a run and returns {"data": {"id", "status", "defaultDatasetId"}}; we log the run id.
 - GET v2/actor-runs/<runId>?waitForFinish=60 until the status is terminal; past our deadline we
   POST v2/actor-runs/<runId>/abort so a stuck run stops costing money.
@@ -241,7 +241,7 @@ def run_actor(actor: str, body: dict[str, Any], *, purpose: str, vendor: str | N
 
     The run id is logged (log + discover_runs). A run still going past timeout_s + 30 s is aborted.
     """
-    prefix = str(_cfg("api_prefix", "v2/acts")).strip("/")
+    prefix = str(_cfg("api_prefix", "v2/actors")).strip("/")   # the Sprites connector serves /v2/actors only
     c = _client(timeout=75.0)
     if c is None:
         raise NeedsConnector(NEEDS_CONNECTOR)
