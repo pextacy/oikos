@@ -369,6 +369,7 @@ async def lifespan(app: FastAPI):
         log.warning("OIKOS_PASSCODE is shorter than 8 characters; use a longer one on a public URL")
     log.info("web auth mode: %s", auth_mode())
     start_scheduler()
+    threading.Thread(target=llm.warm_up, name="ollama-warm-up", daemon=True).start()
     start_poll("Catching up on the inbox")  # anything dropped into Box while the Sprite slept
     _start_integrations()
     yield

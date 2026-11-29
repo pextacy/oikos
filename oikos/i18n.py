@@ -176,6 +176,8 @@ def _drop_echo(out: str, question: str) -> str:
     norm = lambda t: re.sub(r"\W+", " ", t).strip().lower()   # noqa: E731
     if rest.strip() and norm(first) and (norm(first) == norm(question) or norm(question) in norm(first)):
         return rest.strip()
+    if rest.strip() and first.rstrip().endswith(("?", "？", "؟")) and "⟦" not in first:
+        return rest.strip()       # a re-worded copy of the question, with no facts in it
     return out
 
 

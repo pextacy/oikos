@@ -266,6 +266,19 @@ _gateway_bad: dict[str, Any] = {}     # {until: monotonic, why}: the connector r
 _waited_local: list[bool] = []       # waited once for a local Ollama that is still starting
 
 
+def warm_up() -> None:
+    """Load the local chat model into memory after a wake, so the first question isn't a cold start."""
+    try:
+        b = backend()
+        if b is None or b.kind != "local" or not config.get("ollama.warm_up", True):
+            return
+        httpx.post(f"{b.base}/api/generate", json={"model": b.model_chat, "prompt": "", "keep_alive":
+                                                   config.get("ollama.keep_alive", "30m")}, timeout=300)
+        log.info("ollama: %s loaded", b.model_chat)
+    except Exception as exc:
+        log.info("ollama warm-up skipped: %s", exc)
+
+
 def _invalidate() -> None:
     _backend_cache["t"] = -1e18   # forces re-detection on the next backend() call
 
