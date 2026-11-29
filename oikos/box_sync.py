@@ -155,6 +155,12 @@ def _path(p: str) -> str:
     return f"{prefix}/{p}" if prefix else p
 
 
+def _upload_path(p: str) -> str:
+    """upload.box.com endpoints: the Sprites gateway serves them as /upload/files/... (no /2.0)."""
+    prefix = str(config.get("box.upload_prefix", "upload")).strip("/")
+    return f"{prefix}/{p}" if prefix else p
+
+
 def _req(c: httpx.Client, method: str, path: str, what: str, ok: tuple[int, ...] = (200, 201),
          **kw: Any) -> httpx.Response:
     r = gateway.send(c, method, _path(path), **kw)
@@ -550,7 +556,7 @@ def _upload_once(c: httpx.Client, folder_id: str, name: str, data: bytes, file_i
         path, attrs, what = f"files/{file_id}/content", {"name": name}, "upload new version"
     else:
         path, attrs, what = "files/content", {"name": name, "parent": {"id": folder_id}}, "upload file"
-    r = gateway.send(c, "POST", _path(path), files=_multipart(attrs, name, data), retries=1)
+    r = gateway.send(c, "POST", _upload_path(path), files=_multipart(attrs, name, data), retries=1)
     if _not_routed(r):
         raise UploadNotRouted(f"{what}: HTTP {r.status_code} (the connector may not route upload.box.com)")
     if r.status_code not in (200, 201):

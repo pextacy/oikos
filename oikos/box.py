@@ -72,6 +72,12 @@ class BoxSource:
     def _path(self, p: str) -> str:
         return f"{self.prefix}/{p}" if self.prefix else p
 
+    @staticmethod
+    def _upload_path(p: str) -> str:
+        """Uploads go to upload.box.com, which the Sprites gateway exposes as /upload/... (no /2.0)."""
+        prefix = str(config.get("box.upload_prefix", "upload")).strip("/")
+        return f"{prefix}/{p}" if prefix else p
+
     def _items(self, c, folder_id: str) -> list[dict]:
         items: list[dict] = []
         offset = 0
@@ -143,12 +149,12 @@ class BoxSource:
                 return bytes(buf)
 
     def upload(self, name: str, data: bytes) -> RemoteFile:
-        """Upload into the inbox. Box uses upload.box.com for this; works if the gateway routes it."""
+        """Upload into the inbox (Box uses upload.box.com; the gateway routes it under /upload)."""
         _check_size(name, len(data), max_upload_bytes(), "upload")
         with self._client() as c:
             import json as _json
             fid = self.folder_id(create=True)
-            r = c.post(self._path("files/content"),
+            r = c.post(self._upload_path("files/content"),
                        files={"attributes": (None, _json.dumps({"name": name, "parent": {"id": fid}})),
                               "file": (name, data)})
             r.raise_for_status()
