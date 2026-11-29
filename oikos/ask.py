@@ -401,6 +401,16 @@ def clear_history() -> None:
     store.run("DELETE FROM questions")
 
 
+def names_of(sources: list[dict[str, Any]]) -> list[str]:
+    """Vendor and plan/product names in the sources: kept verbatim when an answer is translated."""
+    out: set[str] = set()
+    for src in sources:
+        d = _doc(src.get("doc_id", "")) if src.get("doc_id") else None
+        if d and d.get("x"):
+            out |= {n for n in (d["x"].vendor, d["x"].item) if n}
+    return sorted(out)
+
+
 def _vendor_of(source: dict[str, Any]) -> str | None:
     d = _doc(source.get("doc_id", "")) if source.get("doc_id") else None
     return d["x"].vendor if d and d.get("x") else None
@@ -495,7 +505,7 @@ def ask(question: str, persona_name: str = "normal", today: date | None = None, 
         text, writer, report = persona.uncle(result["answer"], seed=q_en, vendors=vendors, kind="answer")
         result = {**result, "answer": text, "persona": "uncle", "parity": report, "writer": writer}
     if lang:
-        result = i18n.localize({**result, "question_en": q_en}, lang, vendors)
+        result = i18n.localize({**result, "question_en": q_en}, lang, names_of(result["sources"]))
     store.event("ask", f"Q: {question[:80]} -> {len(result['sources'])} sources")
     if remember:
         result["history_id"] = record(question, result, persona_name)

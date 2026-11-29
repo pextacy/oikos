@@ -623,8 +623,7 @@ def run(question: str, persona: str = "normal", history: list[dict[str, Any]] | 
     q_en, lang = i18n.to_english(question)
     res = _run_en(q_en, persona, history, today, remember=remember and not lang)
     if lang:
-        vendors = sorted({v for v in (ask._vendor_of(s) for s in res.get("sources", [])) if v})
-        res = i18n.localize({**res, "question_en": q_en}, lang, vendors)
+        res = i18n.localize({**res, "question_en": q_en}, lang, ask.names_of(res.get("sources", [])))
         if remember:
             try:
                 res["history_id"] = ask.record(question, res, res.get("persona", "normal"))

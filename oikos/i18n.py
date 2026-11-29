@@ -122,7 +122,7 @@ def _unmask(text: str, kept: list[str]) -> str | None:
 
 
 _FROM_EN = """Translate the message into {lang}. Write natural {lang} for a household; keep the line
-breaks, bullet points and tone (a grumpy-uncle message stays grumpy).
+breaks, bullet points and tone. Translate only: add nothing of your own.
 Hard rules: every placeholder like ⟦3⟧ is a fact (a date, amount, number, name or citation). Copy each
 one exactly once, unchanged, where it belongs in the sentence. Do not add, drop, merge or translate
 placeholders. Build the sentence around each placeholder's meaning (see the list), e.g. "by ⟦2⟧" with
@@ -156,9 +156,14 @@ def from_english(answer: str, lang: dict[str, str] | None, names: Iterable[str] 
             messages = messages + [{"role": "assistant", "content": out},
                                    {"role": "user", "content": f"That is still English. Translate it into {lang['name']}."}]
             continue
+        have = re.findall(r"⟦(\d+)⟧", out)
+        missing = [f"⟦{i}⟧" for i in range(1, len(kept) + 1) if str(i) not in have]
+        extra = sorted({f"⟦{n}⟧" for n in have if have.count(n) > 1 or not 1 <= int(n) <= len(kept)})
         messages = messages + [{"role": "assistant", "content": out},
-                               {"role": "user", "content": "Some placeholders were changed, dropped or repeated. "
-                                "Translate again, copying every ⟦n⟧ exactly once."}]
+                               {"role": "user", "content": "Placeholders must each appear exactly once. "
+                                + (f"Missing: {', '.join(missing)}. " if missing else "")
+                                + (f"Repeated or unknown: {', '.join(extra)}. " if extra else "")
+                                + "Translate the original message again."}]
     log.info("translation to %s dropped a fact; keeping the English answer", lang.get("name"))
     return answer, False
 
