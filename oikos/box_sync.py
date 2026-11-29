@@ -62,6 +62,7 @@ KV_LINKS = "box_sync.links"           # {doc_id: shared link url}
 KV_UPLOAD = "box_sync.upload_route"   # {ok: bool, at: epoch, error}
 KV_OUTBOX = "box_sync.outbox"         # [{key, folder, name, path, at}]
 KV_ERROR = "box_sync.last_error"      # {at, what, error}
+KV_UNSUPPORTED = "box_sync.unsupported"  # {feature: {at, error}}: endpoints the Box connector refuses
 
 
 def _flag(key: str, default: bool) -> bool:
@@ -116,6 +117,7 @@ CONFIG_KEYS = {
 class BoxError(RuntimeError):
     def __init__(self, what: str, r: httpx.Response) -> None:
         self.status = r.status_code
+        self.text = (r.text or "")[:500]
         try:
             body = r.json()
         except ValueError:
@@ -339,6 +341,21 @@ def metadata_for(doc: dict[str, Any]) -> dict[str, str]:
     return m
 
 
+def _not_supported(exc: BoxError) -> bool:
+    """The Sprites Box connector answers 403 "endpoint is not supported by the Box connector" for
+    APIs it doesn't proxy (metadata, at the time of writing). That's permanent, not a policy problem."""
+    return exc.status == 403 and "not supported by the box connector" in exc.text.lower()
+
+
+def _mark_unsupported(feature: str, exc: BoxError) -> None:
+    seen = _kv(KV_UNSUPPORTED, {})
+    if feature not in seen:
+        log.info("Box connector does not support %s; Oikos stops trying (%s)", feature, exc)
+        store.event("box", f"the Box connector doesn't support {feature}; skipped from now on")
+    seen[feature] = {"at": store.now(), "error": str(exc)[:200]}
+    store.kv_set(KV_UNSUPPORTED, seen)
+
+
 def _write_metadata(c: httpx.Client, file_id: str, values: dict[str, str]) -> str:
     """Create the global.properties instance, or patch it if one exists. Returns created|updated|unchanged."""
     path = f"files/{file_id}/metadata/{TEMPLATE}"
@@ -384,15 +401,24 @@ def write_back(doc_id: str, force: bool = False) -> dict[str, Any]:
     values = metadata_for(doc)
     try:
         with _client() as c:
-            if _flag("box.write_metadata", True):
+            if _flag("box.write_metadata", True) and "metadata" in _kv(KV_UNSUPPORTED, {}) and not force:
+                out["metadata"] = "unsupported by the Box connector"
+            elif _flag("box.write_metadata", True):
                 h = _hash(values)
                 if not force and _kv(KV_WRITTEN, {}).get(doc_id) == h:
                     out["metadata"] = "unchanged"
                 else:
-                    out["metadata"] = _write_metadata(c, doc["source_id"], values)
-                    _kv_update(KV_WRITTEN, doc_id, h)
-                    if out["metadata"] != "unchanged":
-                        store.event("box", f"{doc['name']}: facts written to Box metadata ({out['metadata']})")
+                    try:
+                        out["metadata"] = _write_metadata(c, doc["source_id"], values)
+                    except BoxError as exc:
+                        if not _not_supported(exc):
+                            raise
+                        _mark_unsupported("metadata", exc)
+                        out["metadata"] = "unsupported by the Box connector"
+                    else:
+                        _kv_update(KV_WRITTEN, doc_id, h)
+                        if out["metadata"] != "unchanged":
+                            store.event("box", f"{doc['name']}: facts written to Box metadata ({out['metadata']})")
             if doc.get("needs_review") and _flag("box.comment_on_review", False):
                 h = _hash([doc.get("review_reasons"), doc.get("sha256")])
                 if _kv(KV_COMMENTED, {}).get(doc_id) != h:
