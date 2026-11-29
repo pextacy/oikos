@@ -51,11 +51,15 @@ if [[ "${OIKOS_LOCAL_OLLAMA:-0}" == "1" ]]; then
     curl -fsSL https://ollama.com/install.sh | sh || command -v ollama >/dev/null 2>&1
   fi
   OLLAMA_BIN="$(command -v ollama)"
-  # A copy started by the installer (outside sprite-env) would not survive a sleep; stop it.
-  pkill -f "$OLLAMA_BIN serve" >/dev/null 2>&1 || true
-  sprite-env services delete ollama >/dev/null 2>&1 || true
-  sprite-env services create ollama --cmd "$OLLAMA_BIN" --args serve \
-    --env "OLLAMA_HOST=127.0.0.1:11434,OLLAMA_KEEP_ALIVE=30m" --no-stream
+  if sprite-env services get ollama >/dev/null 2>&1; then
+    # Already registered (a re-run): restart it rather than kill it under sprite-env's feet.
+    sprite-env services restart ollama >/dev/null 2>&1 || sprite-env services start ollama >/dev/null 2>&1 || true
+  else
+    # A copy started by the installer (outside sprite-env) would not survive a sleep; stop it.
+    pkill -f "$OLLAMA_BIN serve" >/dev/null 2>&1 || true
+    sprite-env services create ollama --cmd "$OLLAMA_BIN" --args serve \
+      --env "OLLAMA_HOST=127.0.0.1:11434,OLLAMA_KEEP_ALIVE=30m" --no-stream
+  fi
   for _ in $(seq 1 60); do
     curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
     sleep 1
