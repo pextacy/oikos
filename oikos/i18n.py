@@ -138,7 +138,9 @@ def from_english(answer: str, lang: dict[str, str] | None, names: Iterable[str] 
     masked, kept = _mask(answer, names, kinds)
     legend = "\n".join(f"⟦{i}⟧ = {k}" for i, k in enumerate(kinds, 1))
     messages = [{"role": "system", "content": _FROM_EN.format(lang=lang["name"])
-                 + (f"\n\nPlaceholders:\n{legend}" if legend else "")},
+                 + (f"\n\nPlaceholders:\n{legend}" if legend else "")
+                 + (f"\n\nThe user asked: {lang['original']}\nCall things by the words the user used."
+                    if lang.get("original") else "")},
                 {"role": "user", "content": masked}]
     for _ in range(1 + max(0, int(config.get("i18n.retries", 1)))):
         out = llm.chat(messages, timeout=float(config.get("i18n.timeout_s", 60)))
