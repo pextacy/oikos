@@ -288,7 +288,7 @@ def _window_answer(question: str, today: date | None = None) -> dict[str, Any] |
             "method": "computed from the deadline table"}
 
 
-WHEN_Q = re.compile(r"^\s*(?:when|by when|until when|what date|which date|how long until|how soon)\b", re.I)
+WHEN_Q = re.compile(r"^\s*(?:when|by when|until when|by what date|what date|which date|how long|how soon)\b", re.I)
 
 
 def _when_item_answer(question: str, today: date | None = None) -> dict[str, Any] | None:

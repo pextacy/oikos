@@ -147,14 +147,41 @@ def from_english(answer: str, lang: dict[str, str] | None, names: Iterable[str] 
         if not out:
             break
         out = re.sub(r"^```\w*\s*|\s*```$", "", out.strip()).strip()
+        out = _drop_echo(out, lang.get("original", ""))
+        out = re.sub(r"\[\s*(⟦\d+⟧)\s*\]", r"\1", out)      # "[⟦3⟧]" around a citation placeholder
         restored = _unmask(out, kept)
-        if restored:
+        if restored and not _still_english(restored, answer):
             return restored, True
+        if restored:
+            messages = messages + [{"role": "assistant", "content": out},
+                                   {"role": "user", "content": f"That is still English. Translate it into {lang['name']}."}]
+            continue
         messages = messages + [{"role": "assistant", "content": out},
                                {"role": "user", "content": "Some placeholders were changed, dropped or repeated. "
                                 "Translate again, copying every ⟦n⟧ exactly once."}]
     log.info("translation to %s dropped a fact; keeping the English answer", lang.get("name"))
     return answer, False
+
+
+def _drop_echo(out: str, question: str) -> str:
+    """Models sometimes start by repeating the user's question; drop that line."""
+    if not question:
+        return out
+    first, sep, rest = out.partition("\n")
+    norm = lambda t: re.sub(r"\W+", " ", t).strip().lower()   # noqa: E731
+    if rest.strip() and norm(first) and (norm(first) == norm(question) or norm(question) in norm(first)):
+        return rest.strip()
+    return out
+
+
+def _still_english(out: str, english: str) -> bool:
+    """The 'translation' came back (mostly) in English."""
+    plain = re.sub(r"⟦\d+⟧|\[\d+\]|[$€£¥₹]\S+|\d[\d,.]*", " ", out)
+    words = re.findall(r"[A-Za-z']+", plain.lower())
+    if len(words) < 4 or not looks_english(plain):
+        return False
+    en = set(re.findall(r"[a-z']+", english.lower()))
+    return sum(w in en for w in words) / len(words) > 0.6
 
 
 def localize(result: dict[str, Any], lang: dict[str, str] | None, names: Iterable[str] = ()) -> dict[str, Any]:

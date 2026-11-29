@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import date
 
 from oikos import ask, i18n, llm
@@ -42,13 +43,22 @@ def _fake_llm(monkeypatch, translate):
     monkeypatch.setattr(llm, "chat", chat)
 
 
+def _turkishish(m: str) -> str:
+    """A stand-in translation: every word changes, placeholders stay."""
+    return "Çeviri: " + re.sub(r"(?<![⟦\d])\b([A-Za-z]+)\b", r"\1ş", m)
+
+
+def _facts(text: str) -> list[str]:
+    return re.findall(r"[$€£]\d[\d,.]*\d|\[\d+\]|\b[A-Z][a-z]{2} \d{1,2}, \d{4}", text)
+
+
 def test_question_in_turkish_gets_a_turkish_answer_with_the_same_facts(monkeypatch):
     _ingest()
     english = ask.ask("How much do I spend on streaming each month?", today=TODAY, remember=False)
-    _fake_llm(monkeypatch, lambda m: "Çeviri: " + m)
+    _fake_llm(monkeypatch, _turkishish)
     r = ask.ask("Her ay streaming için ne kadar ödüyorum?", today=TODAY, remember=False)
     assert r["language"]["code"] == "tr" and r["language"]["translated"]
-    assert r["answer"] == "Çeviri: " + english["answer"]          # every amount and [n] restored verbatim
+    assert r["answer"].startswith("Çeviri:") and _facts(r["answer"]) == _facts(english["answer"])
     assert "translated to Turkish" in r["method"]
 
 
@@ -67,3 +77,31 @@ def test_english_questions_never_call_the_model_for_translation(monkeypatch):
     monkeypatch.setattr(llm, "chat", lambda msgs, **k: calls.append(msgs[0]["content"][:30]) or None)
     r = ask.ask("Which bills are due next?", today=TODAY, remember=False)
     assert "language" not in r and not any("detect the language" in c for c in calls)
+
+
+def test_translation_cleanup(monkeypatch):
+    _ingest()
+    english = ask.ask("How much do I spend on streaming each month?", today=TODAY, remember=False)
+    # echoes the question, wraps a citation placeholder in brackets
+    def messy(m: str) -> str:
+        return "Her ay streaming için ne kadar ödüyorum?\n" + _turkishish(m)
+    _fake_llm(monkeypatch, messy)
+    r = ask.ask("Her ay streaming için ne kadar ödüyorum?", today=TODAY, remember=False)
+    assert r["language"]["translated"] and r["answer"].startswith("Çeviri:")       # echoed question dropped
+    assert _facts(r["answer"]) == _facts(english["answer"])
+
+
+def test_bracketed_citation_placeholder_is_not_doubled():
+    masked, kept = i18n._mask("Due Dec 8, 2026 [1].", [])
+    cite = kept.index("[1]") + 1
+    out = masked.replace(f"⟦{cite}⟧", f"[⟦{cite}⟧]")
+    out = re.sub(r"\[\s*(⟦\d+⟧)\s*\]", r"\1", out)
+    assert i18n._unmask(out, kept) == "Due Dec 8, 2026 [1]."
+
+
+def test_untranslated_reply_is_retried_then_kept_english(monkeypatch):
+    _ingest()
+    english = ask.ask("How much do I spend on streaming each month?", today=TODAY, remember=False)
+    _fake_llm(monkeypatch, lambda m: m)            # hands the English back
+    r = ask.ask("Her ay streaming için ne kadar ödüyorum?", today=TODAY, remember=False)
+    assert r["answer"] == english["answer"] and not r["language"]["translated"]
