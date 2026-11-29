@@ -43,6 +43,10 @@ NEEDS=()
 if [[ "${OIKOS_LOCAL_OLLAMA:-0}" == "1" ]]; then
   say "Ollama on the Sprite"
   if ! command -v ollama >/dev/null 2>&1; then
+    # Ollama's installer extracts a .tar.zst; the Sprite base image has no zstd.
+    if ! command -v zstd >/dev/null 2>&1; then
+      sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq zstd >/dev/null
+    fi
     # The installer may warn that systemd is unavailable; we run it as a sprite-env service instead.
     curl -fsSL https://ollama.com/install.sh | sh || command -v ollama >/dev/null 2>&1
   fi
