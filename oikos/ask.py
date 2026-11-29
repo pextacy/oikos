@@ -8,7 +8,7 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-from . import config, extract, featdb, i18n, insights, llm, obligations, persona, planner, store, vectors
+from . import config, extract, featdb, fmt, i18n, insights, llm, obligations, persona, planner, store, vectors
 from .fmt import day, days_left, money
 
 ANSWER_SYSTEM = """You answer questions about a household's paperwork using ONLY the sources given.
@@ -111,8 +111,8 @@ def _spend_answer(question: str, today: date | None = None) -> dict[str, Any] | 
     """'How much do we pay for streaming?' is arithmetic, not retrieval. Do it in code."""
     from .digest import latest_per_service, monthly_equivalent
 
-    if not SPEND.search(question):
-        return None
+    if not SPEND.search(question) or WHEN_Q.search(question):
+        return None          # "When do I pay X?" asks for a date, not a total
     today = today or date.today()
     ql = question.lower()
     cat = _category(ql)
@@ -288,6 +288,59 @@ def _window_answer(question: str, today: date | None = None) -> dict[str, Any] |
             "method": "computed from the deadline table"}
 
 
+WHEN_Q = re.compile(r"^\s*(?:when|by when|until when|what date|which date|how long until|how soon)\b", re.I)
+
+
+def _when_item_answer(question: str, today: date | None = None) -> dict[str, Any] | None:
+    """'When do I have to pay the electricity bill?' / 'When does Streamly renew?': the next dates for
+    the vendor or category the question names (no time window to filter by)."""
+    if not WHEN_Q.search(question) or not WHEN_INTENT.search(question) and not re.search(r"warrant", question, re.I):
+        return None
+    today = today or date.today()
+    ql = question.lower()
+    qn = fmt.norm_name(question)
+    cat = _category(ql)
+    words = MONTHLY_WORDS.get(cat or "", ())
+    by_vendor: set[str] = set()
+    by_item: set[str] = set()
+    by_cat: set[str] = set()
+    qwords = set(re.findall(r"[a-z0-9]+", ql))
+    for r, x in _active():
+        name = fmt.norm_name(x.vendor)
+        first = name.split(" ")[0] if name else ""
+        if name and (name in qn or (len(first) >= 4 and re.search(rf"\b{re.escape(first)}\b", qn))):
+            by_vendor.add(r["id"])
+        if {w for w in re.findall(r"[a-z0-9]+", (x.item or "").lower()) if len(w) >= 5} & qwords:
+            by_item.add(r["id"])            # "dishwasher" in "Kelvinware DW-450 dishwasher"
+        if words:
+            hay = f"{x.vendor} {x.item} {x.doc_type} {(r['text'] or '')[:600]}".lower()
+            if any(re.search(rf"\b{re.escape(w)}", hay) for w in words):
+                by_cat.add(r["id"])
+    hits = by_vendor or by_item or by_cat      # the most specific match wins
+    if not hits:
+        return None
+    kinds = _kinds_for(question)
+    rows = [d for d in planner.table(today=today) if d.doc_id in hits and d.date >= today
+            and (kinds is None or d.kind in kinds)]
+    if not rows:
+        return None
+    rows.sort(key=lambda d: d.date)
+    seen_kinds: set[tuple[str, str]] = set()
+    picked = []
+    for d in rows:                       # the next date of each kind, per document
+        if (d.doc_id, d.kind) not in seen_kinds:
+            seen_kinds.add((d.doc_id, d.kind))
+            picked.append(d)
+    picked = picked[:6]
+    sources, num = _sources_for(picked)
+    lines = []
+    for d in picked:
+        amt = f" {money(d.amount, d.currency)}" if d.amount is not None else ""
+        ref = f" [{num[d.doc_id]}]" if d.doc_id in num else ""
+        lines.append(f"{day(d.date)} ({days_left(d.days_left)}): {d.label}{amt}{ref}")
+    return {"answer": "; ".join(lines) + ".", "sources": sources, "method": "computed from the deadline table"}
+
+
 # ------------------------------------------------------------------ list questions
 
 LIST_Q = re.compile(r"\b(warranties|subscriptions|contracts|policies|bills|auto-?renew\w*|everything)\b", re.I)
@@ -435,7 +488,7 @@ def ask(question: str, persona_name: str = "normal", today: date | None = None, 
     if not question:
         return {"answer": "Ask me something about your documents.", "sources": [], "method": "none"}
     q_en, lang = i18n.to_english(question)          # any language in, English through the pipeline
-    result = (_window_answer(q_en, today) or _list_answer(q_en, today)
+    result = (_window_answer(q_en, today) or _when_item_answer(q_en, today) or _list_answer(q_en, today)
               or _spend_answer(q_en, today) or _retrieval_answer(q_en, today, question if lang else None))
     vendors = sorted({v for v in (_vendor_of(s_) for s_ in result["sources"]) if v})
     if persona_name == "uncle":

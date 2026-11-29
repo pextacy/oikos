@@ -450,3 +450,15 @@ def test_agent_tools_resolve_vendor_names_and_match_ask_totals():
     out, _ = agent.t_spending(run, "streaming")
     one_shot = ask.ask("How much do I spend on streaming each month?", today=TODAY, remember=False)
     assert out["total"] in one_shot["answer"]          # same total whichever path answers
+
+
+@pytest.mark.parametrize("q,want", [
+    ("When do I have to pay the electricity bill?", "Pay Brightline Energy"),
+    ("When do I have to cancel Streamly?", "Cancel Streamly"),
+    ("When does the dishwasher warranty end?", "Kelvinware DW-450 dishwasher"),
+])
+def test_when_questions_about_one_thing_give_its_next_date(q, want):
+    _ingest()
+    r = ask.ask(q, today=TODAY, remember=False)
+    assert r["method"] == "computed from the deadline table" and want in r["answer"], r
+    assert "FlickBox" not in r["answer"]          # a vendor named outright beats its category
