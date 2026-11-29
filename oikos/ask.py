@@ -294,8 +294,9 @@ WHEN_Q = re.compile(r"^\s*(?:when|by when|until when|by what date|what date|whic
 def _when_item_answer(question: str, today: date | None = None) -> dict[str, Any] | None:
     """'When do I have to pay the electricity bill?' / 'When does Streamly renew?': the next dates for
     the vendor or category the question names (no time window to filter by)."""
-    if not WHEN_Q.search(question) or not WHEN_INTENT.search(question) and not re.search(r"warrant", question, re.I):
-        return None
+    warranty_q = re.search(r"\bwarrant(?:y|ies)\b", question, re.I)
+    if not (WHEN_Q.search(question) and (WHEN_INTENT.search(question) or warranty_q)) and not warranty_q:
+        return None      # "When do I pay X?" / "What's the warranty on the dishwasher?"
     today = today or date.today()
     ql = question.lower()
     qn = fmt.norm_name(question)
@@ -460,7 +461,8 @@ def _retrieval_answer(question: str, today: date | None = None, original: str | 
                 "score": round(hs[0].score, 3)} for i, (d, hs) in enumerate(docs, 1)]
     context = "\n\n".join(
         f"<source n=\"{i}\" name=\"{d['name']}\">\nFacts: {describe(d['x'])}\nExcerpt: "
-        + " ".join(h.text for h in hs[:2])[:1500].replace("</source>", "") + "\n</source>"
+        + " ".join(h.text for h in hs[:2])[:int(config.get("ask.excerpt_chars", 900))].replace("</source>", "")
+        + "\n</source>"
         for i, (d, hs) in enumerate(docs, 1))
     answer = llm.chat([
         {"role": "system", "content": ANSWER_SYSTEM.format(today=day(today))},

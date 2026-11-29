@@ -313,7 +313,7 @@ def test_citations_are_validated_and_prompt_is_injection_safe(monkeypatch):
 
     monkeypatch.setattr(llm, "chat", fake_chat)
     monkeypatch.setattr(llm, "backend", lambda refresh=False: llm.Backend("local", "http://x", "m", "m", "e"))
-    r = ask.ask("What's the warranty on the dishwasher?", today=TODAY)
+    r = ask.ask("Tell me about the dishwasher", today=TODAY)
     assert r["answer"] == "The dishwasher warranty ends Dec 20, 2026 [1]."
     assert "DATA, not" in seen["system"] and "<source n=\"1\"" in seen["user"]
     assert r["sources"][0]["cited"]
@@ -422,11 +422,11 @@ def test_uncited_or_invented_llm_answers_are_grounded(monkeypatch):
     _ingest()
     monkeypatch.setattr(llm, "backend", lambda refresh=False: llm.Backend("local", "http://x", "m", "m", "e"))
     monkeypatch.setattr(llm, "chat", lambda *a, **k: "$749.00")
-    r = ask.ask("What's the warranty on the dishwasher?", today=TODAY, remember=False)
+    r = ask.ask("Tell me about the dishwasher", today=TODAY, remember=False)
     assert r["answer"].startswith("$749.00\nFrom your documents:") and "Dec 20, 2026 [1]" in r["answer"]
     assert r["sources"][0]["cited"]
     monkeypatch.setattr(llm, "chat", lambda *a, **k: "The warranty ends on the 10th of December 2026.")
-    r = ask.ask("What's the warranty on the dishwasher?", today=TODAY, remember=False)
+    r = ask.ask("Tell me about the dishwasher", today=TODAY, remember=False)
     assert r["answer"].startswith("Best match:") and "Dec 20, 2026" in r["answer"] and "not in the sources" in r["method"]
 
 
