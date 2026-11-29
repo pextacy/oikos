@@ -462,3 +462,13 @@ def test_when_questions_about_one_thing_give_its_next_date(q, want):
     r = ask.ask(q, today=TODAY, remember=False)
     assert r["method"] == "computed from the deadline table" and want in r["answer"], r
     assert "FlickBox" not in r["answer"]          # a vendor named outright beats its category
+
+
+def test_agent_skips_the_tool_loop_on_a_cpu_only_model(monkeypatch):
+    from oikos import agent
+    _ingest()
+    monkeypatch.setattr(llm, "backend", lambda refresh=False: llm.Backend("local", "http://x", "m", "m", "e"))
+    monkeypatch.setattr(llm, "on_cpu", lambda b: True)
+    monkeypatch.setattr(agent, "_loop", lambda *a, **k: (_ for _ in ()).throw(AssertionError("loop ran")))
+    r = agent.run("Which bills are due next?", today=TODAY, remember=False)
+    assert "model runs on CPU" in r["method"] and r["agent"] is False if "agent" in r else True

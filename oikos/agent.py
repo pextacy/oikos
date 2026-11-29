@@ -647,6 +647,11 @@ def _run_en(question: str, persona: str = "normal", history: list[dict[str, Any]
     b = llm.backend()
     if b is None:
         return _fallback(question, persona_name, today, "no LLM", [], remember)
+    if str(config.get("agent.enabled", True)).lower() == "auto" or config.get("agent.enabled", True) is True:
+        if b.kind == "local" and not config.get("agent.on_cpu", False) and llm.on_cpu(b):
+            # A tool loop on a CPU-only 8B model takes minutes per question (the tool specs alone are
+            # thousands of prompt tokens). The one-shot path answers the same questions in seconds.
+            return _fallback(question, persona_name, today, "model runs on CPU", [], remember)
     seen = _no_tools.get(b.label("chat"))
     if seen is not None and time.monotonic() - seen < NO_TOOLS_TTL_S:
         return _fallback(question, persona_name, today, "model has no tool support", [], remember)

@@ -266,6 +266,32 @@ _gateway_bad: dict[str, Any] = {}     # {until: monotonic, why}: the connector r
 _waited_local: list[bool] = []       # waited once for a local Ollama that is still starting
 
 
+_cpu_cache: dict[str, tuple[float, bool]] = {}
+
+
+def on_cpu(b: Backend) -> bool:
+    """Is the local chat model running without a GPU? Ollama's /api/ps reports size_vram per loaded
+    model; 0 means CPU. Unknown (not loaded yet, or an error) counts as GPU so nothing is disabled
+    by mistake; the answer is cached for ten minutes."""
+    if b.kind != "local":
+        return False
+    hit = _cpu_cache.get(b.model_chat)
+    if hit and time.monotonic() - hit[0] < 600:
+        return hit[1]
+    cpu = False
+    try:
+        for m in httpx.get(f"{b.base}/api/ps", timeout=3).json().get("models", []):
+            if m.get("name") == b.model_chat or m.get("model") == b.model_chat:
+                cpu = int(m.get("size_vram") or 0) == 0
+                break
+        else:
+            return False                       # not loaded: decide next time
+    except Exception:
+        return False
+    _cpu_cache[b.model_chat] = (time.monotonic(), cpu)
+    return cpu
+
+
 def warm_up() -> None:
     """Load the local chat model into memory after a wake, so the first question isn't a cold start."""
     try:
