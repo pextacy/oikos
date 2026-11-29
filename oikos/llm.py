@@ -269,6 +269,15 @@ _waited_local: list[bool] = []       # waited once for a local Ollama that is st
 _cpu_cache: dict[str, tuple[float, bool]] = {}
 
 
+def _no_local_gpu(b: Backend) -> bool:
+    """A Linux box with no GPU device nodes, serving Ollama on localhost (e.g. a Sprite)."""
+    import os
+    import sys
+    local = any(h in b.base for h in ("127.0.0.1", "localhost", "[::1]"))
+    gpu = any(os.path.exists(p) for p in ("/dev/nvidia0", "/dev/kfd", "/dev/dri/renderD128"))
+    return local and sys.platform.startswith("linux") and not gpu
+
+
 def on_cpu(b: Backend) -> bool:
     """Is the local chat model running without a GPU? Ollama's /api/ps reports size_vram per loaded
     model; 0 means CPU. Unknown (not loaded yet, or an error) counts as GPU so nothing is disabled
@@ -285,7 +294,7 @@ def on_cpu(b: Backend) -> bool:
                 cpu = int(m.get("size_vram") or 0) == 0
                 break
         else:
-            return False                       # not loaded: decide next time
+            return _no_local_gpu(b)            # not loaded yet: judge by the machine
     except Exception:
         return False
     _cpu_cache[b.model_chat] = (time.monotonic(), cpu)
