@@ -372,7 +372,7 @@ def _content_words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) >= 3 and w not in _STOP}
 
 
-def _retrieval_answer(question: str, today: date | None = None) -> dict[str, Any]:
+def _retrieval_answer(question: str, today: date | None = None, original: str | None = None) -> dict[str, Any]:
     today = today or date.today()
     hits, backend = vectors.search(question, k=8)
     min_score = float(config.get("ask.min_score", 0.0))
@@ -401,7 +401,8 @@ def _retrieval_answer(question: str, today: date | None = None) -> dict[str, Any
         for i, (d, hs) in enumerate(docs, 1))
     answer = llm.chat([
         {"role": "system", "content": ANSWER_SYSTEM.format(today=day(today))},
-        {"role": "user", "content": f"Sources:\n{context}\n\nQuestion: {question}"},
+        {"role": "user", "content": f"Sources:\n{context}\n\nQuestion: {question}"
+                                    + (f"\n(The user's own words, before translation: {original})" if original else "")},
     ])
     invented: list[str] = []
     if answer:   # amounts and dates the model wrote that no source (nor today's date) contains
@@ -435,7 +436,7 @@ def ask(question: str, persona_name: str = "normal", today: date | None = None, 
         return {"answer": "Ask me something about your documents.", "sources": [], "method": "none"}
     q_en, lang = i18n.to_english(question)          # any language in, English through the pipeline
     result = (_window_answer(q_en, today) or _list_answer(q_en, today)
-              or _spend_answer(q_en, today) or _retrieval_answer(q_en, today))
+              or _spend_answer(q_en, today) or _retrieval_answer(q_en, today, question if lang else None))
     vendors = sorted({v for v in (_vendor_of(s_) for s_ in result["sources"]) if v})
     if persona_name == "uncle":
         text, writer, report = persona.uncle(result["answer"], seed=q_en, vendors=vendors, kind="answer")
