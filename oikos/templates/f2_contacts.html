@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Contacts · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Vendor contacts <span class="actions"><a class="btn ghost" href="/export/contacts.csv">CSV</a></span></h2>
+  <table><tr><th>Vendor</th><th>Phone</th><th>Email</th><th>Links</th><th>Customer no.</th></tr>
+  {% for c in contacts %}<tr><td><a href="/vendor/{{ c.vendor|urlencode }}">{{ c.vendor }}</a> · <a class="small" href="/vendor/{{ c.vendor|urlencode }}/timeline">timeline</a></td><td>{{ c.phone or '' }}</td><td>{{ c.email or '' }}</td>
+    <td class="small">{% if c.website %}<a href="{{ c.website|safe_url }}" target="_blank" rel="noopener">site</a>{% endif %} {% if c.portal %}<a href="{{ c.portal|safe_url }}" target="_blank" rel="noopener">account</a>{% endif %}</td><td>{% if c.customer_last4 %}•••• {{ c.customer_last4 }}{% endif %}</td></tr>{% endfor %}</table>
+  <form class="fbar" method="post" action="/contacts" style="margin-top:12px">{{ csrf_field(request) }}
+    <label>Vendor<input name="vendor" required list="vendors"></label><datalist id="vendors">{% for c in contacts %}<option value="{{ c.vendor }}">{% endfor %}</datalist>
+    <label>Phone<input name="phone" size="12"></label><label>Email<input name="email" type="email"></label><label>Website<input name="website" type="url"></label>
+    <label>Account portal<input name="portal" type="url"></label><label>Customer no. (last 4 kept)<input name="customer_no" size="10"></label><button type="submit">Save</button></form>
+  <form class="fbar" method="post" action="/import/contacts" enctype="multipart/form-data">{{ csrf_field(request) }}<label>Import CSV (vendor, phone, email, website, portal, customer_no, notes)<input type="file" name="file" accept=".csv" required></label><button class="ghost" type="submit">Import</button></form>
+</section>
+{% endblock %}

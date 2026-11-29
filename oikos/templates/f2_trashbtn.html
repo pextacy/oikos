@@ -1,0 +1,1 @@
+<form class="inline" method="post" action="/trash/{{ t_table }}/{{ t_id }}/delete">{{ csrf_field(request) }}<input type="hidden" name="next" value="{{ t_next }}"><button class="ghost mini" type="submit" aria-label="Move to trash">🗑</button></form>

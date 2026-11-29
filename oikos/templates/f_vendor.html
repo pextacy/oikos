@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ v.vendor }} · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>{{ v.vendor }} <span class="count">{% if v.monthly %}{{ money(v.monthly, v.currency) }} a month{% endif %}{% for c, a in v.unconverted.items() %} {{ money(a, c) }} a month{% endfor %}</span>
+  {% if watchers %}<form method="post" action="/watch/vendor">{{ csrf_field(request) }}<input type="hidden" name="vendor" value="{{ v.vendor }}"><input type="hidden" name="next" value="{{ request.url.path }}"><button type="submit">Check prices now</button></form>{% endif %}</h2>
+  <table><tr><th>Document</th><th>Type</th><th>Category</th><th class="num">Amount</th></tr>
+  {% for d in v.documents %}<tr><td><a href="/doc/{{ d.id }}">{{ d.name }}</a> · <a class="small" href="/doc/{{ d.id }}/manage">manage</a></td><td>{{ d.x.doc_type }}</td><td>{{ d.category or '' }}</td><td class="num">{{ money(d.x.amount.value, d.x.amount.currency) }}</td></tr>{% endfor %}</table>
+</section>
+<div class="grid2">
+<section class="card"><h2>Price history</h2>
+  {% for c in v.charts %}<div><b>{{ c.plan or 'plan' }}</b> <span class="small muted">{{ money(c.first, c.currency) }} → {{ money(c.last, c.currency) }} · {{ c.points|length }} checks</span><div>{{ c.svg|safe }}</div></div>
+  {% else %}<p class="muted small">No price checks yet{% if not watchers %}: <a href="/watchers">add a watcher</a> for this vendor's price page{% endif %}.</p>{% endfor %}
+</section>
+<section class="card"><h2>Coming up</h2><table>{% for d in v.deadlines %}<tr><td class="date">{{ day(d.date) }}</td><td><span class="pill k-{{ d.kind }}">{{ d.kind_label }}</span> {{ d.label }}</td></tr>{% else %}<tr><td class="muted">Nothing scheduled.</td></tr>{% endfor %}</table></section>
+</div>
+<div class="grid2">
+<section class="card"><h2>Alerts</h2>{% for a in v.alerts %}<div class="alert {{ a.kind }}">{{ a.message }} <span class="small muted">{{ a.created_at[:10] }}{{ ' · dismissed' if a.dismissed }}</span></div>{% else %}<p class="muted small">None.</p>{% endfor %}</section>
+<section class="card"><h2>Payments</h2><table>{% for p in payments %}<tr><td>{{ p.paid_on }}</td><td class="num">{{ money(p.amount, p.currency) }}</td><td class="small">{{ p.method or '' }}</td></tr>{% else %}<tr><td class="muted">None logged.</td></tr>{% endfor %}</table></section>
+</div>
+{% endblock %}

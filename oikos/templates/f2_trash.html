@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Trash · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Trash <span class="count">emptied automatically after 30 days</span>
+  {% if items %}<form method="post" action="/trash/empty" data-confirm="Delete everything in the trash for good?">{{ csrf_field(request) }}<button class="ghost" type="submit">Empty now</button></form>{% endif %}</h2>
+  <table>{% for i in items %}<tr><td><span class="tag">{{ i.table }}</span> {{ i.label[:80] }}</td><td class="small muted">{{ i.deleted_at[:16].replace('T',' ') }}</td>
+    <td><form class="inline" method="post" action="/trash/{{ i.table }}/{{ i.id }}/restore">{{ csrf_field(request) }}<button class="mini" type="submit">Restore</button></form>
+      <form class="inline" method="post" action="/trash/{{ i.table }}/{{ i.id }}/purge" data-confirm="Delete for good?">{{ csrf_field(request) }}<button class="ghost mini" type="submit">Delete</button></form></td></tr>
+  {% else %}<tr><td class="muted">Empty.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

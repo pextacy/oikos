@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ d.name }} · Oikos{% endblock %}
+{% block body %}
+<p><a href="/">← back</a></p>
+<section class="card" aria-labelledby="doc-h">
+  <h2 id="doc-h">{{ d.name }}
+    <span class="actions">
+      {% if letters_enabled and d.x and d.x.doc_type in LETTER_TYPES %}<a class="btn ghost" href="/letters/new?doc_id={{ d.id|urlencode }}">Draft letter</a>{% endif %}
+      {% if d.link %}<a class="btn ghost" href="{{ d.link|safe_url }}" target="_blank" rel="noopener noreferrer">Open source document</a>{% endif %}
+      <form method="post" action="/doc/{{ d.id|urlencode }}/delete" data-confirm="Remove this document from Oikos? (The file in Box is not touched.)">{{ csrf_field(request) }}<button class="ghost" type="submit">Forget</button></form>
+    </span>
+  </h2>
+  {% if d.needs_review %}<p><span class="pill review">needs review</span> {{ d.reasons|join(' · ') }}</p>{% endif %}
+  {% if d.status == 'error' %}<p class="bad">{{ d.error }}</p>{% endif %}
+  {% if d.x %}
+  <dl class="kv">
+    <dt>Type</dt><dd>{{ d.x.doc_type }}</dd>
+    <dt>Vendor</dt><dd>{{ d.x.vendor }}</dd>
+    {% if d.x.item %}<dt>About</dt><dd>{{ d.x.item }}</dd>{% endif %}
+    <dt>Amount</dt><dd>{{ money(d.x.amount.value, d.x.amount.currency) }} {{ d.x.period if d.x.period != 'unknown' }}</dd>
+    {% for k, v in d.x.dates %}{% if v %}<dt>{{ k.replace('_',' ') }}</dt><dd>{{ day(v) }}{% if k == 'notice_deadline' %} <span class="small muted">(computed: renewal − {{ d.x.notice_period_days }} days)</span>{% endif %}</dd>{% endif %}{% endfor %}
+    <dt>Auto-renews</dt><dd>{{ {True:'yes', False:'no'}.get(d.x.auto_renew, 'unknown') }}</dd>
+    {% if d.x.notice_period_days is not none %}<dt>Notice period</dt><dd>{{ d.x.notice_period_days }} days</dd>{% endif %}
+    {% if d.x.account_last4 %}<dt>Account</dt><dd>•••• {{ d.x.account_last4 }}</dd>{% endif %}
+    <dt>Confidence</dt><dd>{{ '%.2f'|format(d.x.confidence) }}</dd>
+    <dt>Read by</dt><dd>{{ d.extractor }} · memory: {{ d.indexed }}</dd>
+  </dl>
+  {% elif d.status != 'error' %}
+  <p class="empty">Oikos hasn't extracted anything from this document yet.</p>
+  {% endif %}
+</section>
+{% if rows %}
+<section class="card" aria-labelledby="dd-h">
+  <h2 id="dd-h">Deadlines from this document</h2>
+  <div class="table-wrap">
+  <table class="stack">
+    <thead><tr><th scope="col">Date</th><th scope="col">What</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+    {% for o in rows %}{% set k = deadline_key(o) %}
+    <tr class="u-{{ o.urgency }}{% if k in done %} u-done{% endif %}">
+      <td><div class="date">{{ day(o.date) }}</div><div class="left">{{ days_left(o.days_left) }}</div></td>
+      <td><span class="pill k-{{ o.kind }}">{{ o.kind_label }}</span><div>{{ o.label }}</div></td>
+      <td><form method="post" action="/deadlines/done">{{ csrf_field(request) }}<input type="hidden" name="key" value="{{ k }}">
+        {% if k in done %}<input type="hidden" name="undo" value="1"><button class="ghost mini" type="submit">Undo done</button>
+        {% else %}<button class="ghost mini" type="submit">Mark done</button>{% endif %}</form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% if d.text %}
+<section class="card" aria-labelledby="tx-h">
+  <h2 id="tx-h">Text (account numbers masked)</h2>
+  <pre class="text" tabindex="0">{{ d.text }}</pre>
+</section>
+{% endif %}
+{% endblock %}

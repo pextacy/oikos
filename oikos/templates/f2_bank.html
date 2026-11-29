@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Bank · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Bank statements <span class="count">{{ summary.transactions }} transactions · {{ summary.matched }} matched · out {{ summary.out_text }} · in {{ summary.in_text }}</span>
+  <form method="post" action="/bank/match">{{ csrf_field(request) }}<button class="ghost" type="submit">Match again</button></form></h2>
+  <form class="fbar" method="post" action="/bank/import" enctype="multipart/form-data">{{ csrf_field(request) }}
+    <label>CSV export from your bank (any bank, any language)<input type="file" name="file" accept=".csv,text/csv,text/plain" required></label>
+    <label>Currency if the file has none<input name="currency" size="4" placeholder="{{ home_currency }}"></label><button type="submit">Import</button></form>
+  <p class="small muted">The file is read in memory and not kept. Account, card and IBAN numbers are masked to the last 4 digits. Payments that match a bill (vendor, amount, date) are logged, and the bill is marked done.</p>
+  {% if imports %}<table><tr><th>Imported</th><th>File</th><th class="num">Rows</th><th class="num">New</th><th class="num">Matched</th><th></th></tr>
+  {% for i in imports %}<tr><td class="small">{{ i.created_at[:16].replace('T',' ') }}</td><td>{{ i.filename }}<div class="small muted">dates {{ i.info.date_order or '?' }} · “{{ i.info.delimiter }}”</div></td><td class="num">{{ i.rows }}</td><td class="num">{{ i.added }}</td><td class="num">{{ i.matched }}</td>
+    <td><form method="post" action="/bank/imports/{{ i.id }}/delete" data-confirm="Remove this import and the payments it created?">{{ csrf_field(request) }}<button class="ghost mini" type="submit">undo</button></form></td></tr>{% endfor %}</table>{% endif %}
+</section>
+<div class="grid2">
+<section class="card" id="recurring"><h2>Recurring charges</h2>
+  <table><tr><th>Merchant</th><th>Rhythm</th><th class="num">Typical</th><th></th></tr>
+  {% for r in recurring %}<tr><td>{{ r.example[:50] }}<div class="small muted">{{ r.count }}× · next ≈ {{ r.next_expected }}</div></td><td>{{ r.rhythm }}</td><td class="num">{{ money(r.typical, r.currency) }}</td>
+    <td>{% if r.covered %}<span class="pill k-warranty_end">on file</span>{% else %}<span class="pill k-notice_deadline" title="No document explains this charge">unknown</span>{% endif %}</td></tr>
+  {% else %}<tr><td class="muted">Import a few months of statements to spot subscriptions.</td></tr>{% endfor %}</table>
+</section>
+<section class="card" id="versus"><h2>Documents vs. bank <span class="count">last 3 months</span></h2>
+  <table><tr><th>Vendor</th><th class="num">Expected</th><th class="num">Paid</th><th></th></tr>
+  {% for v in versus %}<tr><td>{{ v.vendor }}</td><td class="num">{{ money(v.expected, v.currency) }}</td><td class="num">{{ money(v.actual, v.currency) }}</td><td class="small {{ 'bad' if v.flag.startswith('paying') }}">{{ v.flag }}</td></tr>{% endfor %}</table>
+</section>
+</div>
+<section class="card"><h2>Transactions</h2>
+  <table><tr><th>Date</th><th>Description</th><th class="num">Amount</th><th></th></tr>
+  {% for t in transactions %}<tr><td class="small">{{ t.posted_on }}</td><td>{{ t.description }}{% if t.account %} <span class="small muted">{{ t.account }}</span>{% endif %}</td><td class="num {{ 'bad' if t.amount < 0 }}">{{ money(t.amount, t.currency) }}</td><td>{% if t.payment_id %}<span class="pill k-warranty_end">matched</span>{% endif %}</td></tr>
+  {% else %}<tr><td class="muted">No transactions yet.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Emergency sheet · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Household emergency sheet <span class="count">{{ e.household }}{% if e.address %} · {{ e.address }}{% endif %} · {{ day(e.generated) }}</span></h2>
+  <p class="small muted">Print it and keep it with your papers. Account numbers show the last 4 digits only.{% if e.members %} Household: {{ e.members|join(', ') }}.{% endif %}</p>
+  <h3>Insurance policies</h3><table>{% for p in e.policies %}<tr><td><b>{{ p.vendor }}</b> {{ p.item }}</td><td>{% if p.last4 %}•••• {{ p.last4 }}{% endif %}</td><td>{% if p.renews %}renews {{ day(p.renews) }}{% endif %}</td>
+    <td class="small">{% if p.contact %}{{ p.contact.phone or '' }} {{ p.contact.email or '' }}{% endif %}</td></tr>{% else %}<tr><td class="muted">None on file.</td></tr>{% endfor %}</table>
+  <h3>Contracts & subscriptions</h3><table>{% for p in e.contracts %}<tr><td><b>{{ p.vendor }}</b> {{ p.item }}</td><td>{% if p.last4 %}•••• {{ p.last4 }}{% endif %}</td>
+    <td class="small">{% if p.contact %}{{ p.contact.phone or '' }} {{ p.contact.email or '' }}{% endif %}</td></tr>{% endfor %}</table>
+  <h3>Warranties</h3><table>{% for w in e.warranties if w.state != 'expired' %}<tr><td>{{ w.item or w.vendor }}</td><td>{{ w.vendor }}</td><td>until {{ day(w.end) }}</td></tr>{% endfor %}</table>
+  {% if e.notes %}<h3>Notes</h3><ul>{% for n in e.notes %}<li>{{ n.text }}</li>{% endfor %}</ul>{% endif %}
+</section>
+{% endblock %}

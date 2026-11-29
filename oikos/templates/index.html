@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}{% if counts.urgent %}({{ counts.urgent }}) {% endif %}Oikos · the household, kept{% endblock %}
+{% block body %}
+{% set running = jobs|selectattr('state', 'equalto', 'running')|list %}
+{% if jobs %}
+<div id="jobs" data-running="{{ '1' if running else '0' }}" role="status" aria-live="polite">
+  {% for j in jobs %}
+  <div class="flash {{ 'info' if j.state == 'running' else ('bad' if j.state == 'error' else 'ok') }} job">
+    {% if j.state == 'running' %}<span class="spin" aria-hidden="true"></span><span>{{ j.label }}…</span>
+    {% else %}<span>{{ j.summary }}</span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+<div class="grid">
+<div>
+  <section class="card" id="ask" aria-labelledby="ask-h">
+    <h2 id="ask-h">{{ 'Ask your uncle' if persona == 'uncle' else 'Ask' }}</h2>
+    <form class="ask" id="askform" method="post" action="{{ '/agent/ask' if agent_enabled else '/ask' }}"
+          data-waiting="{{ 'Uncle is putting on his reading glasses…' if persona == 'uncle' else 'Looking through your documents…' }}">
+      {{ csrf_field(request) }}
+      <input type="hidden" name="session" value="">
+      <label for="q" class="sr-only">Question about your documents</label>
+      <input name="q" id="q" autocomplete="off" maxlength="500" placeholder="What's the warranty on the dishwasher?" required>
+      <button type="submit">Ask</button>
+    </form>
+    <div class="small muted" style="margin-top:6px">Try:
+      <a href="#ask" class="ex">What's the warranty on the dishwasher?</a> ·
+      <a href="#ask" class="ex">How much do we pay for streaming?</a> ·
+      <a href="#ask" class="ex">When can I cancel the phone contract?</a>
+    </div>
+    <div id="answer" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="deadlines" aria-labelledby="dl-h">
+    <h2 id="dl-h">Deadlines <span class="count">{{ counts.all }} upcoming{% if counts.urgent %} · {{ counts.urgent }} this week{% endif %}</span>
+      <span class="actions"><a class="btn ghost" href="/calendar.ics">Add to calendar</a></span>
+    </h2>
+    <nav class="tabs" aria-label="Filter deadlines">
+      {% for key, f in filters.items() %}
+      <a href="/?show={{ key }}#deadlines" {% if show == key %}aria-current="page"{% endif %}>{{ f[0] }}<span class="n">{{ counts[key] }}</span></a>
+      {% endfor %}
+    </nav>
+    {% if deadlines %}
+    <div class="table-wrap">
+    <table class="stack">
+      <thead><tr><th scope="col">Date</th><th scope="col">What</th><th scope="col">Amount</th><th scope="col">Source</th></tr></thead>
+      <tbody>
+      {% for d in deadlines %}
+      {% set k = deadline_key(d) %}
+      <tr class="u-{{ d.urgency }}{% if k in done %} u-done{% endif %}">
+        <td><div class="date">{{ day(d.date) }}</div><div class="left">{{ days_left(d.days_left) }}</div></td>
+        <td><span class="pill k-{{ d.kind }}">{{ d.kind_label }}</span>
+            {% if d.needs_review %}<span class="pill review" title="Check this against the document">needs review</span>{% endif %}
+            <div>{{ d.label }}</div>
+            <div class="row-actions">
+              <form method="post" action="/deadlines/done">
+                {{ csrf_field(request) }}<input type="hidden" name="key" value="{{ k }}"><input type="hidden" name="show" value="{{ show }}">
+                {% if k in done %}<input type="hidden" name="undo" value="1"><button class="ghost mini" type="submit">Undo done</button>
+                {% else %}<button class="ghost mini" type="submit" aria-label="Mark “{{ d.label }}” as done">Mark done</button>{% endif %}
+              </form>
+              {% if letters_enabled and doc_types.get(d.doc_id) in LETTER_TYPES %}
+              <a class="btn ghost mini" href="/letters/new?doc_id={{ d.doc_id|urlencode }}">Draft letter</a>
+              {% endif %}
+            </div></td>
+        <td class="num" style="white-space:nowrap">{{ money(d.amount, d.currency) if d.amount is not none else '' }}</td>
+        <td class="small"><a href="/doc/{{ d.doc_id|urlencode }}">{{ d.doc_name }}</a>{% if d.link %} · <a href="{{ d.link|safe_url }}" target="_blank" rel="noopener noreferrer">open</a>{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% elif show == 'done' %}
+    <p class="empty">Nothing marked done yet. When you've paid a bill or cancelled something, press “Mark done”.</p>
+    {% elif show != 'all' and counts.all %}
+    <p class="empty">Nothing in this window. <a href="/?show=all#deadlines">See all {{ counts.all }} upcoming</a>.</p>
+    {% elif docs %}
+    <p class="empty">No upcoming deadlines in your documents. Enjoy the quiet.</p>
+    {% else %}
+    <p class="empty">No deadlines yet. Drop documents into Box (<code>{{ connectors[0].detail }}</code>) or upload them on the right, then press “Check inbox”.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" id="digest" aria-labelledby="dg-h">
+    <h2 id="dg-h">Weekly digest {% if persona == 'uncle' %}<span class="count">by Uncle Oikos</span>{% endif %}
+      <form method="post" action="/digest">{{ csrf_field(request) }}<input type="hidden" name="persona" value="{{ persona }}"><button type="submit">Generate {{ 'uncle' if persona == 'uncle' else 'normal' }} digest</button></form>
+    </h2>
+    {% if digest %}
+      <div class="digest" tabindex="0">{{ digest.text }}</div>
+      <div class="parity">
+        Fact parity:
+        {% if digest.parity_ok %}<span class="ok">✓ all {{ digest.parity.checked }} amounts and dates preserved</span>
+        {% else %}<span class="bad">✗ {{ digest.parity }}</span>{% endif %}
+        · written by {{ 'the LLM' if digest.writer == 'llm' else 'template' }}{% if digest.parity.rejected_llm %} (an LLM rewrite changed a fact and was rejected){% endif %}
+        · {{ digest.created_at[:16].replace('T',' ') }} UTC · next scheduled: {{ next_digest }}
+      </div>
+    {% else %}
+      <p class="empty">No digest yet. Generate one, or wait for {{ next_digest }}.</p>
+    {% endif %}
+  </section>
+
+  <section class="card" id="documents" aria-labelledby="docs-h">
+    <h2 id="docs-h">Documents <span class="count">{{ docs|length }} · {{ review_count }} need review</span></h2>
+    {% if docs %}
+    <div class="table-wrap">
+    <table class="stack">
+      <thead><tr><th scope="col">Document</th><th scope="col">Type</th><th scope="col">Vendor</th><th scope="col">Read by</th></tr></thead>
+      <tbody>
+      {% for d in docs %}
+      <tr>
+        <td><a href="/doc/{{ d.id|urlencode }}">{{ d.name }}</a>
+          {% if d.status == 'error' %}<div class="small bad">{{ d.error }}</div>{% endif %}
+          {% if d.needs_review %}<div><span class="pill review" title="{{ d.reasons|join(', ') }}">needs review: {{ d.reasons|join(', ') }}</span></div>{% endif %}</td>
+        <td>{{ d.x.doc_type if d.x else '—' }}</td>
+        <td>{{ d.x.vendor if d.x else '—' }}</td>
+        <td class="small muted">{{ d.extractor or '—' }}<br>{{ d.indexed or '' }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p class="empty">No documents yet. Upload a bill, contract or warranty, or press “Check inbox”.</p>
+    {% endif %}
+  </section>
+</div>
+
+<div>
+  <section class="card" id="inbox" aria-labelledby="in-h">
+    <h2 id="in-h">Inbox
+      <form method="post" action="/poll">{{ csrf_field(request) }}<button type="submit">Check inbox</button></form>
+    </h2>
+    <form id="up" method="post" action="/upload" enctype="multipart/form-data" data-max-bytes="{{ max_upload_mb * 1048576 }}">
+      {{ csrf_field(request) }}
+      <label class="drop" id="drop">
+        <span>Drop PDFs or photos here, or click to choose</span><br>
+        <span class="small">PDF, JPG, PNG, WEBP or text · up to {{ max_upload_mb }} MB · they go to Box when the connector is on</span>
+        <input type="file" name="files" multiple accept="{{ supported }}" aria-describedby="drop-status">
+      </label>
+      <noscript><button type="submit" style="margin-top:8px">Upload</button></noscript>
+      <div id="drop-status" class="small muted" aria-live="polite"></div>
+    </form>
+    <p class="small muted">Last check: {{ last_poll[:16].replace('T',' ') + ' UTC' if last_poll else 'never' }}</p>
+  </section>
+
+  <section class="card" id="alerts" aria-labelledby="al-h">
+    <h2 id="al-h">Price watch
+      <form method="post" action="/watch/run">{{ csrf_field(request) }}<button type="submit">Run watchers</button></form>
+    </h2>
+    {% for a in alerts %}
+      <div class="alert {{ a.kind }}">{{ a.message }}
+        <form method="post" action="/alerts/{{ a.id }}/dismiss">{{ csrf_field(request) }}<button class="ghost mini" type="submit" aria-label="Dismiss alert">dismiss</button></form>
+        {% if a.data.via %}<div class="small muted">read via {{ a.data.via }}</div>{% endif %}
+      </div>
+    {% else %}
+      <p class="muted small">No price changes spotted. Watching:
+      {% for w in watch %}<a href="{{ w.url.replace('{self}', self_url)|safe_url }}" target="_blank" rel="noopener noreferrer">{{ w.vendor }} {{ w.plan }}</a>{{ ', ' if not loop.last }}{% else %}nothing yet (add pages to <code>watch</code> in the config){% endfor %}.</p>
+    {% endfor %}
+    <p class="small muted">Last run: {{ last_watch[:16].replace('T',' ') + ' UTC' if last_watch else 'never' }}</p>
+    <form method="post" action="/demo/vendors/toggle">{{ csrf_field(request) }}<button class="ghost" type="submit" title="The demo vendors are fictional pages served by this app">Demo: change the fictional vendors' prices</button></form>
+  </section>
+
+  <section class="card" aria-labelledby="cn-h">
+    <h2 id="cn-h">Connectors</h2>
+    {% for c in connectors %}
+      <div class="conn"><span class="dot {{ 'on' if c.on }}" aria-hidden="true"></span><div><b>{{ c.name }}</b> <span class="sr-only">{{ 'on' if c.on else 'fallback' }}</span><div class="small muted">{{ c.detail }}</div></div></div>
+    {% endfor %}
+  </section>
+
+  <section class="card" aria-labelledby="ac-h">
+    <h2 id="ac-h">Activity</h2>
+    {% if events %}
+    <div class="events" tabindex="0">{% for e in events %}<div>{{ e.created_at[11:16] }} {{ e.kind }} · {{ e.message }}</div>{% endfor %}</div>
+    {% else %}<p class="muted small">Nothing has happened yet.</p>{% endif %}
+  </section>
+</div>
+</div>
+{% endblock %}

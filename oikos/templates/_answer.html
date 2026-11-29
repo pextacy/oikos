@@ -1,0 +1,12 @@
+<div class="answer">
+  <div class="a">{{ r.answer }}</div>
+  {% if r.sources %}
+  <ol>
+    {% for s in r.sources %}
+    <li><a href="/doc/{{ s.doc_id|urlencode }}">{{ s.name }}</a>{% if s.link %} · <a href="{{ s.link|safe_url }}" target="_blank" rel="noopener noreferrer">open source</a>{% endif %}
+      <span class="muted">· {{ s.fact }}</span></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  <div class="small muted" style="margin-top:6px">{{ r.method }}{% if r.parity %} · parity {{ '✓' if r.parity.ok else '✗' }}{% endif %}</div>
+</div>

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ vendor }} timeline · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<p><a href="/vendor/{{ vendor|urlencode }}">← {{ vendor }}</a></p>
+<section class="card"><h2>{{ vendor }}: everything, newest first <span class="count">{{ events|length }}</span></h2>
+  {% if contact %}<p class="small">{{ contact.phone or '' }} {{ contact.email or '' }}</p>{% endif %}
+  <table>{% for e in events %}<tr><td class="small">{{ e.when }}</td><td><span class="tag">{{ e.type }}</span></td><td>{% if e.href %}<a href="{{ e.href|safe_url }}">{{ e.text }}</a>{% else %}{{ e.text }}{% endif %}</td></tr>{% else %}<tr><td class="muted">Nothing yet.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

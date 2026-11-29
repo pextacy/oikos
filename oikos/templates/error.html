@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Oikos{% endblock %}
+{% block body %}
+<section class="card err-page" aria-labelledby="err-h">
+  <div class="code" aria-hidden="true">{{ status }}</div>
+  <h2 id="err-h" style="justify-content:center">{{ title }}</h2>
+  <p>{{ message }}</p>
+  <p><a class="btn" href="/">Back to Oikos</a></p>
+</section>
+{% endblock %}

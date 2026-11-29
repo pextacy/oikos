@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ request.state.csrf_token }}">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2a211b">
+<title>{% block title %}Oikos · the household, kept{% endblock %}</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+</head>
+<body class="{{ 'uncle' if persona == 'uncle' else '' }}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="brand"><a href="/" style="color:inherit;text-decoration:none">Oikos</a><small>οἶκος · the household, kept</small></div>
+  <div class="spacer"></div>
+  {% if letters_enabled or features_enabled %}
+  <nav class="links" aria-label="Sections">
+    {% set primary = ['/planner', '/money', '/documents', '/watchers'] %}
+    {% set cur = request.url.path %}
+    <a href="/"{% if cur == '/' %} aria-current="page"{% endif %}>Home</a>
+    {% for href, label in feature_links or [] %}{% if href in primary %}<a href="{{ href }}"{% if cur == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endif %}{% endfor %}
+    {% if letters_enabled %}<a href="/letters"{% if cur.startswith('/letters') %} aria-current="page"{% endif %}>Letters</a>{% endif %}
+    {% set more = (feature_links or [])|rejectattr(0, 'in', primary)|list %}
+    {% if more %}
+    <details class="more">
+      <summary>More</summary>
+      <div class="more-menu">{% for href, label in more %}<a href="{{ href }}"{% if cur == href %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</div>
+    </details>
+    {% endif %}
+  </nav>
+  {% endif %}
+  <nav aria-label="Preferences">
+    {% set here = request.url.path ~ ('?' ~ request.url.query if request.url.query and 'persona=' not in request.url.query else '') %}
+    <div class="toggle" role="group" aria-label="Voice: same facts, different voice">
+      <a href="/prefs/persona?set=normal&amp;next={{ here|urlencode }}" class="{{ 'on' if persona != 'uncle' else '' }}" {% if persona != 'uncle' %}aria-current="true"{% endif %}>Normal</a>
+      <a href="/prefs/persona?set=uncle&amp;next={{ here|urlencode }}" class="{{ 'on' if persona == 'uncle' else '' }}" {% if persona == 'uncle' %}aria-current="true"{% endif %}><span aria-hidden="true">🦃</span> Uncle mode</a>
+    </div>
+    {% if auth_mode == 'passcode' and request.cookies.get('oikos_session') and csrf_field is defined %}
+    <form method="post" action="/logout">{{ csrf_field(request) }}<button class="ghost mini" type="submit">Log out</button></form>
+    {% endif %}
+  </nav>
+</header>
+{% if auth_mode == 'local' %}
+<div class="banner warn" role="note">No passcode set: Oikos only answers this machine. Export <code>OIKOS_PASSCODE</code> before making the Sprite URL public.</div>
+{% elif auth_mode == 'off' %}
+<div class="banner danger" role="note">Login is turned off (<code>OIKOS_AUTH=off</code>). Anyone who can reach this URL can see your documents.</div>
+{% endif %}
+{% if persona == 'uncle' %}<div class="uncle-banner">Uncle Oikos is reading your mail. The numbers are exact; the attitude is free.</div>{% endif %}
+{% if flashes %}
+<div class="flashes" role="status" aria-live="polite">
+  {% for level, msg in flashes %}<div class="flash {{ level }}"><span>{{ msg }}</span><button class="x" type="button" aria-label="Dismiss message">×</button></div>{% endfor %}
+</div>
+{% endif %}
+<main id="main">{% block body %}{% endblock %}</main>
+<footer>Oikos {{ version }} · runs on a Fly.io Sprite · documents are read by Ollama, remembered in Pinecone, kept in Box, prices watched with Apify · synthetic demo data</footer>
+<script src="/static/app.js?v={{ version }}" defer></script>
+</body>
+</html>

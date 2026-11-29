@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Letters · Oikos{% endblock %}
+{% block body %}
+<p><a href="/">← back</a></p>
+{% if suggestions %}
+<section class="card">
+  <h2>Letters worth writing <span class="count">{{ suggestions|length }}</span></h2>
+  <table>
+    <tr><th>Cancel by</th><th>Vendor</th><th>What</th><th></th></tr>
+    {% for s in suggestions %}
+    <tr class="{{ 'u-urgent' if s.days_left <= 7 else '' }}">
+      <td class="date">{{ s.notice_deadline_label }}<div class="left">{{ days_left(s.days_left) }}</div></td>
+      <td>{{ s.vendor }}</td><td>{{ s.item }}</td>
+      <td><a class="btn ghost" href="{{ s.url }}">{{ 'Ask to keep the price' if s.kind == 'price_hike' else 'Draft letter' }}</a>
+        {% if s.draft_id %} <a class="small" href="/letters/{{ s.draft_id }}">open draft</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+<section class="card">
+  <h2>Letters <span class="count">{{ letters|length }}</span></h2>
+  {% if letters %}
+  <table>
+    <tr><th>Status</th><th>Vendor</th><th>Subject</th><th>Updated</th></tr>
+    {% for l in letters %}
+    <tr>
+      <td>{% if l.status == 'sent' %}<span class="pill k-warranty_end">sent {{ (l.sent_at or '')[:10] }}</span>{% else %}<span class="pill k-due">draft</span>{% endif %}</td>
+      <td>{{ l.vendor or '' }}</td>
+      <td><a href="/letters/{{ l.id }}">{{ l.subject }}</a></td>
+      <td class="small muted">{{ l.updated_at[:10] }} · <a href="/letters/{{ l.id }}/download">.txt</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No letters yet. Open a contract or subscription and choose "Draft letter".</p>{% endif %}
+</section>
+{% endblock %}

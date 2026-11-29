@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Tax report {{ r.year }} · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Tax report {{ r.year }} <span class="count">{{ money(r.total, r.currency) }}{% if r.unconverted %} + {{ money_list(r.unconverted) }}{% endif %}</span>
+  <span class="actions"><a class="btn ghost" href="/tax/{{ r.year - 1 }}">{{ r.year - 1 }}</a><a class="btn ghost" href="/export/tax-{{ r.year }}.csv">CSV</a></span></h2>
+  <p class="small muted">Documents tagged “tax” and dated {{ r.year }}. A list for you or your accountant, not tax advice.</p>
+  <table>{% for c, v in r.by_category %}<tr><td>{{ c }}</td><td class="num">{{ money(v, r.currency) }}</td></tr>{% endfor %}</table>
+  <table style="margin-top:12px"><tr><th>Date</th><th>Vendor</th><th>Category</th><th class="num">Amount</th></tr>
+  {% for x in r.rows %}<tr><td>{{ x.date }}</td><td><a href="/doc/{{ x.doc_id }}">{{ x.vendor }}</a></td><td>{{ x.category }}</td><td class="num">{{ money(x.amount, x.currency) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">Tag documents with “tax” on their Manage page to collect them here.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

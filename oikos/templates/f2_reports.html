@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Reports · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<p class="small"><a href="/tax/{{ year }}">Tax report {{ year }}</a> · <a href="/agenda">Agenda</a> · <a href="/emergency">Emergency sheet</a> · <a href="/search">Search</a></p>
+<div class="grid2">
+<section class="card" id="health"><h2>Household health <span class="count" style="font:600 28px var(--serif);color:var(--ink)">{{ health.score }}</span></h2>
+  <table>{% for c in health.checks %}<tr><td><a href="{{ c.href }}">{{ c.label }}</a><div class="small muted">{{ c.detail }}</div></td><td><div class="meter {{ 'over' if c.value < 0.5 }}"><i style="width:{{ (c.value * 100)|round(1) }}%"></i></div></td></tr>{% endfor %}</table>
+</section>
+<section class="card" id="setup"><h2>Getting set up <span class="count">{{ onboarding|selectattr('done')|list|length }}/{{ onboarding|length }}</span></h2>
+  <ul>{% for s in onboarding %}<li>{{ '✓' if s.done else '○' }} <a href="{{ s.href }}">{{ s.label }}</a></li>{% endfor %}</ul>
+</section>
+</div>
+<div class="grid2">
+<section class="card" id="missing"><h2>Missing bills
+  <form method="post" action="/reports/missing-bills/check">{{ csrf_field(request) }}<button class="ghost" type="submit">Raise alerts</button></form></h2>
+  {% for m in missing %}<p><b>{{ m.vendor }}</b>: last bill {{ day(m.last_bill) }}, next expected {{ day(m.expected) }} ({{ m.days_late }} days late)</p>{% else %}<p class="small muted">Every monthly bill is up to date.</p>{% endfor %}
+</section>
+<section class="card" id="creep"><h2>Price creep on your own documents</h2>
+  <table>{% for p in creep %}<tr><td>{{ p.vendor }}</td><td class="num">{{ money(p.first, p.currency) }} → {{ money(p.last, p.currency) }}</td><td class="num {{ 'bad' if p.change_pct > 0 }}">{{ '%+.1f'|format(p.change_pct) }}%</td><td class="small muted">{{ p.points }} docs</td></tr>
+  {% else %}<tr><td class="small muted">Needs two or more documents from the same vendor.</td></tr>{% endfor %}</table>
+</section>
+</div>
+<section class="card" id="renegotiate"><h2>Worth renegotiating <span class="count">renewing within 90 days, with leverage</span></h2>
+  {% for c in renegotiate %}<div class="alert"><b>{{ c.vendor }}</b> {{ c.item }}: renews {{ day(c.renews) }} ({{ days_left(c.days_left) }}){% if c.notice_deadline %}, give notice by {{ day(c.notice_deadline) }}{% endif %}
+    <ul class="small">{% for r in c.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% if letters_enabled %}<a class="btn ghost mini" href="/letters/new?doc_id={{ c.doc_id }}&amp;kind=price_hike">Draft a letter</a>{% endif %}</div>
+  {% else %}<p class="small muted">Nothing renewing soon with a price rise, a cheaper plan or a better offer.</p>{% endfor %}
+</section>
+<div class="grid2">
+<section class="card" id="offers"><h2>Alternative offers</h2>
+  {% for s in offer_savings %}<p><b>{{ s.category }}</b>: {{ s.offer.vendor }} {{ s.offer.plan or '' }} at {{ money(s.offer.monthly, s.offer.currency) }} vs {{ s.current_vendor }} {{ money(s.current, home_currency) }}: {% if s.saving_monthly > 0 %}<span class="ok">save {{ money(s.saving_yearly, home_currency) }} a year</span>{% else %}<span class="muted">no saving</span>{% endif %}</p>{% endfor %}
+  <table>{% for o in offers %}<tr><td>{{ o.category }}</td><td>{% if o.url %}<a href="{{ o.url|safe_url }}" target="_blank" rel="noopener">{{ o.vendor }}</a>{% else %}{{ o.vendor }}{% endif %} {{ o.plan or '' }}</td><td class="num">{{ money(o.monthly, o.currency) }}/mo</td>
+    <td>{% with t_table='offers', t_id=o.id, t_next='/reports#offers' %}{% include "f2_trashbtn.html" %}{% endwith %}</td></tr>{% endfor %}</table>
+  <form class="fbar" method="post" action="/offers">{{ csrf_field(request) }}<label>Category<select name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Vendor<input name="vendor" required size="10"></label><label>Plan<input name="plan" size="10"></label><label>Monthly<input name="monthly" required size="7"></label>
+    <label>Currency<input name="currency" size="4" placeholder="{{ home_currency }}"></label><label>Link<input name="url" type="url" size="14"></label><button type="submit">Save</button></form>
+</section>
+<section class="card" id="trials"><h2>Free trials</h2>
+  <table>{% for t in trials %}<tr class="{{ 'u-past' if t.status != 'open' }}"><td>{{ t.vendor }} {{ t.item or '' }}<div class="small muted">{% if t.price_after is not none %}then {{ money(t.price_after, t.currency) }}{% endif %}</div></td>
+    <td><div class="date">{{ t.ends_on }}</div><div class="left">{{ days_left(t.days_left) }}</div></td>
+    <td>{% if t.status == 'open' %}{% for st in ['cancelled', 'kept'] %}<form class="inline" method="post" action="/trials/{{ t.id }}/status">{{ csrf_field(request) }}<input type="hidden" name="status" value="{{ st }}"><button class="ghost mini" type="submit">{{ st }}</button></form>{% endfor %}{% else %}{{ t.status }}{% endif %}
+      {% with t_table='trials', t_id=t.id, t_next='/reports#trials' %}{% include "f2_trashbtn.html" %}{% endwith %}</td></tr>{% endfor %}</table>
+  <form class="fbar" method="post" action="/trials">{{ csrf_field(request) }}<label>Service<input name="vendor" required size="10"></label><label>Ends<input type="date" name="ends_on" required></label>
+    <label>Then costs<input name="price_after" size="6"></label><label>Currency<input name="currency" size="4" placeholder="{{ home_currency }}"></label><button type="submit">Track trial</button></form>
+</section>
+</div>
+<section class="card" id="history"><h2>Recurring cost over time
+  <form method="post" action="/reports/snapshot">{{ csrf_field(request) }}<button class="ghost" type="submit">Record this month</button></form></h2>
+  {% if history %}<div class="bars">{% for h in history %}<div class="b" style="height:{{ (h.total / peak * 100)|round(1) }}%" title="{{ h.month }}"><span>{{ money(h.total, h.currency) }}</span></div>{% endfor %}</div>
+  <div class="bars-l">{% for h in history %}<div>{{ h.month }}{% if h.change %} <span class="{{ 'bad' if h.change > 0 else 'ok' }}">{{ '%+.0f'|format(h.change) }}</span>{% endif %}</div>{% endfor %}</div>
+  {% else %}<p class="small muted">Recorded automatically every day (one row per month).</p>{% endif %}
+</section>
+<div class="grid2">
+<section class="card" id="quality"><h2>Data quality <span class="count">{{ quality.clean }}/{{ quality.documents }} clean</span></h2>
+  <table>{% for i in quality.issues %}<tr><td><a href="/doc/{{ i.doc_id }}/manage">{{ i.name }}</a></td><td class="small">{{ i.issue }}</td></tr>{% else %}<tr><td class="small muted">No issues.</td></tr>{% endfor %}</table>
+</section>
+<section class="card" id="retention"><h2>Could be shredded <span class="count">past the usual keep-for period, never tax-tagged</span></h2>
+  <table>{% for r in retention %}<tr><td><a href="/doc/{{ r.doc_id }}/manage">{{ r.name }}</a></td><td class="small">{{ r.doc_type }} · keep until {{ r.keep_until }}</td></tr>{% else %}<tr><td class="small muted">Nothing yet. Tag documents “tax” or “keep” to keep them off this list.</td></tr>{% endfor %}</table>
+  <p class="small muted">Rules of thumb only. Check your country's rules for tax records.</p>
+</section>
+</div>
+<section class="card" id="nudges"><h2>Reminders going out in the next 7 days</h2>
+  <table>{% for n in nudges %}<tr><td>{{ day(n.send_on) }}</td><td>{{ n.label }}</td><td class="small muted">{{ n.days_before }} day(s) before{% if n.assignee %} · {{ n.assignee }}{% endif %}</td></tr>{% else %}<tr><td class="small muted">None.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

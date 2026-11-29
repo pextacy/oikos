@@ -1,0 +1,86 @@
+{
+  "data_dir": "data",
+  "locale": {
+    "country": null,
+    "home_currency": null,
+    "date_order": "auto",
+    "week_start": null
+  },
+  "persona": "normal",
+  "poll_minutes": 30,
+  "digest": {
+    "day": "sun",
+    "hour": 9,
+    "channel": "web",
+    "horizon_days": 45,
+    "webhook_format": "slack"
+  },
+  "review_confidence": 0.6,
+  "gateway": {
+    "list_url": "https://api.sprites.dev/v1/gateway/list",
+    "base_urls": {}
+  },
+  "box": {
+    "mode": "auto",
+    "folder": "Oikos/Inbox",
+    "api_prefix": "2.0",
+    "local_dir": "sample_docs/pdf"
+  },
+  "ollama": {
+    "mode": "auto",
+    "local_url": "http://127.0.0.1:11434",
+    "extract_model": "llama3.1:8b",
+    "chat_model": "llama3.1:8b",
+    "embed_model": "nomic-embed-text",
+    "cloud_model": "gpt-oss:120b",
+    "vision_model": "",
+    "embed_dim": 768,
+    "timeout_s": 180,
+    "cloud_model_fallbacks": [
+      "gpt-oss:120b",
+      "gpt-oss:20b",
+      "qwen3-coder:480b",
+      "deepseek-v3.1:671b"
+    ]
+  },
+  "pinecone": {
+    "mode": "auto",
+    "index": "oikos",
+    "namespace": "household"
+  },
+  "apify": {
+    "mode": "auto",
+    "actor": "apify~website-content-crawler",
+    "timeout_s": 120
+  },
+  "watch": [
+    {
+      "vendor": "Streamly",
+      "url": "{self}/demo/vendors/streamly/pricing",
+      "plan": "Premium"
+    },
+    {
+      "vendor": "Nimbus Fiber",
+      "url": "{self}/demo/vendors/nimbus-fiber/plans",
+      "plan": "Fiber 500"
+    }
+  ],
+  "public_url": "http://127.0.0.1:8080",
+  "port": 8080,
+  "reminders": {
+    "enabled": true,
+    "days": [
+      7,
+      1,
+      0
+    ],
+    "hour": 8
+  },
+  "household": {
+    "name": "",
+    "address": ""
+  },
+  "insights": {
+    "anomaly_pct": 20
+  }
+}

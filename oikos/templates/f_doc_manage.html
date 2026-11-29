@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ d.name }} · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<p><a href="/doc/{{ d.id }}">← document</a></p>
+<section class="card">
+  <h2>{{ d.name }} <span class="count">{{ d.category or '' }}{% if d.archived %} · archived{% endif %}</span>
+    <span class="actions">
+      <form method="post" action="/doc/{{ d.id }}/meta">{{ csrf_field(request) }}<input type="hidden" name="action" value="reread"><button class="ghost" type="submit">Read again</button></form>
+      <form method="post" action="/doc/{{ d.id }}/meta">{{ csrf_field(request) }}<input type="hidden" name="action" value="{{ 'unreviewed' if d.reviewed else 'reviewed' }}"><button class="ghost" type="submit">{{ 'Undo checked' if d.reviewed else 'Mark as checked' }}</button></form>
+      <form method="post" action="/doc/{{ d.id }}/meta">{{ csrf_field(request) }}<input type="hidden" name="action" value="{{ 'unarchive' if d.archived else 'archive' }}"><button class="ghost" type="submit">{{ 'Restore' if d.archived else 'Archive' }}</button></form>
+    </span></h2>
+  {% if d.needs_review %}<p><span class="pill review">needs review</span> {{ d.reasons|join(' · ') }}</p>{% endif %}
+  {% if dup %}<p class="small">Same file as <a href="/doc/{{ dup.id }}">{{ dup.name }}</a>; its deadlines are counted once.</p>{% endif %}
+</section>
+<div class="grid2">
+<section class="card" id="correct">
+  <h2>Correct what was read <span class="count">your fixes survive every re-read</span></h2>
+  {% if fields %}
+  <form class="fform" method="post" action="/doc/{{ d.id }}/correct">{{ csrf_field(request) }}
+    {% for f in fields %}<label for="f-{{ loop.index }}">{{ f.path.replace('dates.','').replace('_',' ').replace('.',' ') }}</label>
+      {% if f.path == 'doc_type' %}<select id="f-{{ loop.index }}" name="f:{{ f.path }}">{% for t in ['bill','contract','warranty','policy','subscription','other'] %}<option {{ 'selected' if t == f.value }}>{{ t }}</option>{% endfor %}</select>
+      {% elif f.path == 'period' %}<select id="f-{{ loop.index }}" name="f:{{ f.path }}">{% for t in ['monthly','yearly','once','unknown'] %}<option {{ 'selected' if t == f.value }}>{{ t }}</option>{% endfor %}</select>
+      {% elif f.path == 'auto_renew' %}<select id="f-{{ loop.index }}" name="f:{{ f.path }}"><option value="" {{ 'selected' if f.value == '' }}>unknown</option><option value="yes" {{ 'selected' if f.value is sameas true }}>yes</option><option value="no" {{ 'selected' if f.value is sameas false }}>no</option></select>
+      {% else %}<input id="f-{{ loop.index }}" name="f:{{ f.path }}" type="{{ 'date' if f.kind == 'date' else 'text' }}" value="{{ f.value }}">{% endif %}
+    {% endfor %}
+    <label for="cat">category</label><select id="cat" name="category">{% for c in categories %}<option {{ 'selected' if c == d.category }}>{{ c }}</option>{% endfor %}</select>
+    <span></span><span><button type="submit">Save corrections</button></span>
+  </form>
+  {% if changes %}<p class="small">Corrected: {% for c in changes %}<b>{{ c.field }}</b> {% if c.read is not none %}({{ c.read }} → {{ c.now }}){% else %}→ {{ c.now }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}</p>
+  <form method="post" action="/doc/{{ d.id }}/correct" data-confirm="Drop all corrections and go back to what the extractor read?">{{ csrf_field(request) }}<input type="hidden" name="reset" value="1"><button class="ghost mini" type="submit">Undo all corrections</button></form>{% endif %}
+  {% else %}<p class="muted">Nothing was extracted from this document.</p>{% endif %}
+</section>
+<div>
+<section class="card" id="tags">
+  <h2>Tags & notes</h2>
+  <p>{% for t in d.tag_list %}<form class="inline" method="post" action="/doc/{{ d.id }}/meta">{{ csrf_field(request) }}<input type="hidden" name="action" value="remove_tag"><input type="hidden" name="tag" value="{{ t }}"><span class="tag">{{ t }} <button class="ghost mini" type="submit" aria-label="Remove tag {{ t }}">×</button></span></form>{% else %}<span class="muted small">No tags.</span>{% endfor %}</p>
+  <form class="fbar" method="post" action="/doc/{{ d.id }}/meta">{{ csrf_field(request) }}<input type="hidden" name="action" value="add_tag"><label>Add tags (comma separated)<input name="tag" placeholder="tax, car"></label><button type="submit">Add</button></form>
+  <form method="post" action="/doc/{{ d.id }}/meta">{{ csrf_field(request) }}<input type="hidden" name="action" value="notes">
+    <div class="fform" style="grid-template-columns:1fr"><textarea name="notes" aria-label="Notes" placeholder="Where the paper copy is, who to call…">{{ d.notes or '' }}</textarea></div><button type="submit">Save notes</button></form>
+</section>
+<section class="card" id="who">
+  <h2>Who handles this</h2>
+  {% if members %}<form class="fbar" method="post" action="/planner/assign">{{ csrf_field(request) }}<input type="hidden" name="target" value="doc:{{ d.id }}"><input type="hidden" name="next" value="/doc/{{ d.id }}/manage">
+    <label>Household member<select name="member"><option value="">nobody</option>{% for m in members %}<option {{ 'selected' if m == assignee }}>{{ m }}</option>{% endfor %}</select></label><button type="submit">Assign</button></form>
+  {% else %}<p class="small muted">Add household members in <a href="/settings#members">Settings</a>.</p>{% endif %}
+</section>
+{% if monthly is not none and not d.archived %}
+<section class="card" id="cancel">
+  <h2>Cancelled it?</h2>
+  <form class="fbar" method="post" action="/doc/{{ d.id }}/cancelled" data-confirm="Log this as cancelled? The document is archived and the saving starts counting.">{{ csrf_field(request) }}
+    <label>Cancelled on<input type="date" name="when" value="{{ today.isoformat() }}"></label><button type="submit">I cancelled this ({{ money(monthly, d.x.amount.currency) }}/mo)</button></form>
+</section>{% endif %}
+</div>
+</div>
+<section class="card"><h2>Deadlines from this document</h2>
+<table>{% for r in deadlines %}<tr class="{{ 'st-done' if r.status }}"><td class="date">{{ day(r.date) }}</td><td><span class="pill k-{{ r.kind }}">{{ r.kind_label }}</span> {{ r.label }}{% if r.status %} <span class="pill k-warranty_end">{{ r.status }}</span>{% endif %}</td></tr>{% else %}<tr><td class="muted">None.</td></tr>{% endfor %}</table>
+{% if payments %}<h2 style="margin-top:14px">Payments</h2><table>{% for p in payments %}<tr><td>{{ p.paid_on }}</td><td class="num">{{ money(p.amount, p.currency) }}</td></tr>{% endfor %}</table>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ q }} · Oikos{% endblock %}
+{% block body %}
+<p><a href="/">← back</a></p>
+<section class="card" aria-labelledby="q-h">
+  <h2 id="q-h">{{ q }}</h2>
+  {% include "_answer.html" %}
+  <form class="ask" method="post" action="/ask" style="margin-top:14px">
+    {{ csrf_field(request) }}
+    <label for="q2" class="sr-only">Ask another question</label>
+    <input name="q" id="q2" maxlength="500" placeholder="Ask another question" required>
+    <button type="submit">Ask</button>
+  </form>
+</section>
+{% endblock %}

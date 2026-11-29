@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Find price pages · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<p><a href="/watchers">← Watchers</a></p>
+{% if msg %}<div class="flash info" role="status"><span>{{ msg }}</span></div>{% endif %}
+
+<section class="card">
+  <h2>Find price pages
+    <span class="count">{{ unwatched|length }} vendor{{ '' if unwatched|length == 1 else 's' }} without a watcher</span></h2>
+  {% if not connector.ok %}
+  <div class="banner warn" role="note">{{ connector.message }}</div>
+  {% else %}
+  <p class="small muted">Oikos searches Google for each subscription, contract and bill vendor through your Apify connector,
+    reads the top pages and ranks them by the plans and prices it finds. Up to {{ max_per_run }} vendor{{ '' if max_per_run == 1 else 's' }} per run.
+    {% if auto_accept %}<strong>Auto-accept is on</strong>: strong matches become watchers without asking.{% else %}Nothing is watched until you accept it.{% endif %}</p>
+  {% endif %}
+  {% if job.state == 'running' %}
+  <p class="small"><span class="pill k-due">running</span> Looking for price pages{{ ' for ' ~ job.vendor if job.vendor else '' }}… reload in a minute.</p>
+  {% elif job.summary %}
+  <p class="small"><span class="pill {{ 'k-notice_deadline' if job.state == 'error' else 'k-warranty_end' }}">{{ job.state }}</span> {{ job.summary }}</p>
+  {% endif %}
+  <form method="post" action="/discover/run" class="fbar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" {{ 'disabled' if not connector.ok or job.state == 'running' }}>Find price pages</button>
+  </form>
+  {% if unwatched %}
+  <table>
+    <tr><th>Vendor</th><th>Plan on your documents</th><th>From</th><th></th></tr>
+    {% for v in unwatched %}
+    <tr><td>{{ v.vendor }}</td><td>{{ v.plan or '' }}</td>
+      <td class="small muted">{{ v.doc or '' }}{% if v.country %} · {{ v.country }}{% endif %}{% if v.currency %} · {{ v.currency }}{% endif %}</td>
+      <td><form class="inline" method="post" action="/discover/run">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="vendor" value="{{ v.vendor }}"><input type="hidden" name="force" value="1">
+        <button class="ghost mini" type="submit" {{ 'disabled' if not connector.ok or job.state == 'running' }}>search</button></form></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted small">Every subscription, contract and bill vendor already has a watcher or a suggestion.</p>{% endif %}
+</section>
+
+{% for g in pending %}
+<section class="card">
+  <h2>{{ g.vendor }} <span class="count">{{ g['items']|length }} suggestion{{ '' if g['items']|length == 1 else 's' }}{% if g.doc_plan %} · your plan: {{ g.doc_plan }}{% endif %}</span></h2>
+  {% for s in g['items'] %}
+  <div class="alert" style="margin-bottom:10px">
+    <div><strong>{{ s.title or s.url }}</strong> <span class="pill k-renewal">score {{ '%.0f'|format(s.score) }}</span></div>
+    <div class="small"><a href="{{ s.url|safe_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ s.url[:90] }}</a></div>
+    <div class="small">
+      {% if s.matched_plan %}Matched plan <strong>{{ s.matched_plan }}</strong>{% if s.price is not none %} at {{ money(s.price, s.currency) }}{% if s.period %} / {{ s.period }}{% endif %}{% endif %}.
+      {% else %}No plan named like yours; pick one below.{% endif %}
+      <span class="muted">{{ s.reasons|join(' · ') }}</span>
+    </div>
+    {% if s.plans %}<details class="small"><summary>{{ s.plans|length }} plan{{ '' if s.plans|length == 1 else 's' }} on the page</summary>
+      <ul>{% for p in s.plans %}<li>{{ p.name }}: {{ money(p.price, p.currency) }}{% if p.period %} / {{ p.period }}{% endif %}{% if p.from_price %} (from){% endif %}</li>{% endfor %}</ul></details>{% endif %}
+    <form class="inline" method="post" action="/discover/{{ s.id }}/accept">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if s.plans %}<select name="plan" aria-label="Plan to watch">
+        {% for p in s.plans %}<option value="{{ p.name }}" {{ 'selected' if p.name == s.matched_plan }}>{{ p.name }}</option>{% endfor %}</select>{% endif %}
+      <button class="mini" type="submit">Accept and watch</button></form>
+    <form class="inline" method="post" action="/discover/{{ s.id }}/reject">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="ghost mini" type="submit">Reject</button></form>
+  </div>
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% if decided %}
+<section class="card">
+  <h2>Decided <span class="count">{{ decided|length }}</span></h2>
+  <table><tr><th>Vendor</th><th>Status</th><th>Page</th><th>Plan</th><th>When</th></tr>
+  {% for s in decided %}<tr class="{{ 'u-past' if s.status == 'rejected' }}"><td>{{ s.vendor }}</td>
+    <td><span class="pill {{ 'k-warranty_end' if s.status == 'accepted' else 'k-end' }}">{{ s.status }}</span></td>
+    <td class="small"><a href="{{ s.url|safe_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ s.url[:60] }}</a></td>
+    <td>{{ s.matched_plan or '' }}</td><td class="small muted">{{ (s.decided_at or '')[:16].replace('T', ' ') }}{% if s.note %} · {{ s.note }}{% endif %}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+
+{% if runs %}
+<section class="card">
+  <h2>Apify runs <span class="count">last {{ runs|length }}</span></h2>
+  <table><tr><th>Started</th><th>Vendor</th><th>Step</th><th>Run id</th><th>Status</th><th>Items</th></tr>
+  {% for r in runs %}<tr><td class="small">{{ r.started_at[:16].replace('T', ' ') }}</td><td>{{ r.vendor or '' }}</td><td>{{ r.purpose }}</td>
+    <td class="small"><code>{{ r.run_id or '—' }}</code></td><td>{{ r.status }}{% if r.error %} <span class="small muted">{{ r.error[:120] }}</span>{% endif %}</td>
+    <td>{{ r['items'] if r['items'] is not none else '' }}{% if r.usage_usd %} · ${{ '%.4f'|format(r.usage_usd) }}{% endif %}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

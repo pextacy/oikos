@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Watchers · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Watched price pages <span class="count">last run {{ last_watch[:16].replace('T',' ') + ' UTC' if last_watch else 'never' }}</span></h2>
+<table><tr><th>Vendor</th><th>Plan</th><th>Page</th><th></th></tr>
+{% for e in entries %}<tr class="{{ 'u-past' if not e.enabled }}"><td><a href="/vendor/{{ e.vendor|urlencode }}">{{ e.vendor }}</a></td><td>{{ e.plan }}</td>
+  <td class="small"><a href="{{ e.url.replace('{self}', self_url)|safe_url }}" target="_blank" rel="noopener">{{ e.url.replace('{self}', self_url)[:60] }}</a></td>
+  <td><form class="inline" method="post" action="/watch/vendor">{{ csrf_field(request) }}<input type="hidden" name="vendor" value="{{ e.vendor }}"><button class="ghost mini" type="submit">check now</button></form>
+  {% if e.origin == 'ui' %}<form class="inline" method="post" action="/watchers/{{ e.id }}/{{ 'disable' if e.enabled else 'enable' }}">{{ csrf_field(request) }}<button class="ghost mini" type="submit">{{ 'pause' if e.enabled else 'resume' }}</button></form>
+  <form class="inline" method="post" action="/watchers/{{ e.id }}/delete" data-confirm="Stop watching this page?">{{ csrf_field(request) }}<button class="ghost mini" type="submit">remove</button></form>{% else %}<span class="small muted">from config</span>{% endif %}</td></tr>{% endfor %}</table>
+<form class="fbar" method="post" action="/watchers" style="margin-top:12px">{{ csrf_field(request) }}
+  <label>Vendor (as on your documents)<input name="vendor" required></label><label>Plan name on the page<input name="plan" required></label>
+  <label>Public price page URL<input name="url" type="url" required size="40" placeholder="https://…"></label><button type="submit">Watch</button></form>
+</section>
+<section class="card" id="alerts"><h2>Alerts
+  <span class="actions"><form method="post" action="/alerts/dismiss-all">{{ csrf_field(request) }}<button class="ghost" type="submit">Dismiss all</button></form></span></h2>
+  <form class="fbar" method="get" action="/watchers"><label>Kind<select name="kind"><option value="">any</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label>
+    <label>Show<select name="show"><option value="open">open</option><option value="all" {{ 'selected' if show == 'all' }}>history (incl. dismissed)</option></select></label><button type="submit">Filter</button></form>
+  {% for a in alerts %}<div class="alert {{ a.kind }}">{{ a.message }} <span class="small muted">{{ a.created_at[:16].replace('T',' ') }} · {{ a.kind }}</span>
+    {% if a.dismissed %}<form method="post" action="/alerts/{{ a.id }}/restore">{{ csrf_field(request) }}<button class="ghost mini" type="submit">restore</button></form>
+    {% else %}<form method="post" action="/alerts/{{ a.id }}/dismiss">{{ csrf_field(request) }}<button class="ghost mini" type="submit">dismiss</button></form>{% endif %}</div>
+  {% else %}<p class="muted small">No alerts.</p>{% endfor %}
+</section>
+{% endblock %}

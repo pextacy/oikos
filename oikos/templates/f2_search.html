@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Search · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Search everything</h2>
+  <form class="ask" method="get" action="/search"><input name="q" value="{{ q }}" placeholder="dishwasher, passport, 64.99, Streamly…" autofocus aria-label="Search"><button type="submit">Search</button></form>
+  {% if q %}<p class="small muted">{{ results|length }} result(s) in documents, reminders, items, contacts, notes, payments, bank and questions.</p>
+  <table>{% for r in results %}<tr><td><span class="tag">{{ r.type }}</span></td><td><a href="{{ r.href|safe_url }}">{{ r.title }}</a><div class="small muted">{{ r.detail }}</div></td></tr>{% endfor %}</table>{% endif %}
+</section>
+{% endblock %}

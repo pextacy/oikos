@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Planner · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card" id="deadlines">
+  <h2>Planner <span class="count">{{ rows|length }} shown{% if money_due %} · money going out: {{ money_list(money_due) }}{% endif %}</span>
+    <span class="actions"><a class="btn ghost" href="/planner.ics">Calendar feed</a><a class="btn ghost" href="/export/deadlines.csv">CSV</a>
+    <form method="post" action="/reminders/send-now">{{ csrf_field(request) }}<button class="ghost" type="submit">Send today's reminders</button></form></span>
+  </h2>
+  <form class="fbar" method="get" action="/planner">
+    <label>Search<input name="q" value="{{ q }}" placeholder="vendor, label…"></label>
+    <label>Kind<select name="kind"><option value="">any</option>{% for k, l in kinds %}<option value="{{ k }}" {{ 'selected' if k == kind }}>{{ l }}</option>{% endfor %}</select></label>
+    <label>When<select name="urgency"><option value="">any</option>{% for k, l in urgencies %}<option value="{{ k }}" {{ 'selected' if k == urgency }}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Who<select name="who"><option value="">anyone</option>{% for m in members %}<option {{ 'selected' if m == who }}>{{ m }}</option>{% endfor %}</select></label>
+    <label>Show<select name="show">{% for k, l in [('open','Open'),('done','Done & snoozed'),('all','Everything incl. past')] %}<option value="{{ k }}" {{ 'selected' if k == show }}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Next N days<input name="horizon" type="number" min="0" value="{{ horizon if horizon is not none else '' }}" style="width:90px"></label>
+    <button type="submit">Filter</button> <a class="btn ghost" href="/planner">Reset</a>
+  </form>
+  {% if rows %}
+  <table>
+    <tr><th>Date</th><th>What</th><th class="num">Amount</th><th>Who</th><th>Actions</th></tr>
+    {% for d in rows %}
+    <tr class="u-{{ d.urgency }} {{ 'st-done' if d.status }}">
+      <td><div class="date">{{ day(d.date) }}</div><div class="left">{{ days_left(d.days_left) }}</div></td>
+      <td><span class="pill k-{{ d.kind }}">{{ d.kind_label }}</span>
+        {% if d.projected %}<span class="pill review" title="Next cycle, not printed on a document">projected</span>{% endif %}
+        {% if d.status == 'done' %}<span class="pill k-warranty_end">done{% if d.note %}: {{ d.note }}{% endif %}</span>{% endif %}
+        {% if d.status == 'snoozed' %}<span class="pill review">snoozed until {{ day(d.snooze_until) }}</span>{% endif %}
+        <div>{{ d.label }}</div>
+        <div class="small muted">{% if d.manual %}{{ d.doc_name|lower }}{% else %}<a href="/doc/{{ d.doc_id }}">{{ d.doc_name }}</a> · <a href="/doc/{{ d.doc_id }}/manage">manage</a>{% endif %}
+          {% if d.vendor %} · <a href="/vendor/{{ d.vendor|urlencode }}">{{ d.vendor }}</a>{% endif %} · <a href="/deadline.ics?key={{ d.key|urlencode }}">.ics</a></div></td>
+      <td class="num">{{ money(d.amount, d.currency) if d.amount is not none else '' }}</td>
+      <td><form class="inline" method="post" action="/planner/assign">{{ csrf_field(request) }}<input type="hidden" name="target" value="{{ d.key }}"><input type="hidden" name="next" value="{{ request.url.path }}?{{ request.url.query }}">
+        <select name="member" aria-label="Assign"><option value="">—</option>{% for m in members %}<option {{ 'selected' if m == d.assignee }}>{{ m }}</option>{% endfor %}</select><button class="ghost mini" type="submit">set</button></form></td>
+      <td>
+        {% if d.status %}
+        <form class="inline" method="post" action="/planner/state">{{ csrf_field(request) }}<input type="hidden" name="key" value="{{ d.key }}"><input type="hidden" name="action" value="reopen"><input type="hidden" name="next" value="/planner?show={{ show }}"><button class="ghost mini" type="submit">Reopen</button></form>
+        {% else %}
+        <form class="inline" method="post" action="/planner/state">{{ csrf_field(request) }}<input type="hidden" name="key" value="{{ d.key }}"><input type="hidden" name="action" value="done"><button class="mini" type="submit">Done</button></form>
+        <form class="inline" method="post" action="/planner/state">{{ csrf_field(request) }}<input type="hidden" name="key" value="{{ d.key }}"><input type="hidden" name="action" value="snooze"><input type="date" name="until" value="{{ snooze_default }}" aria-label="Snooze until"><button class="ghost mini" type="submit">Snooze</button></form>
+        {% if d.amount is not none and d.kind in ('due','reminder','renewal') %}
+        <form class="inline" method="post" action="/planner/pay">{{ csrf_field(request) }}<input type="hidden" name="key" value="{{ d.key }}"><input type="hidden" name="vendor" value="{{ d.vendor or d.label }}"><input type="hidden" name="currency" value="{{ d.currency }}"><input type="hidden" name="doc_id" value="{{ '' if d.manual else d.doc_id }}">
+          <input name="amount" value="{{ '%.2f'|format(d.amount) }}" size="7" aria-label="Amount paid"><button class="ghost mini" type="submit">Paid</button></form>
+        {% endif %}{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">Nothing matches. {% if show == 'open' %}Everything here is done or snoozed, or no documents yet.{% endif %}</p>{% endif %}
+</section>
+
+<section class="card" id="reminders">
+  <h2>Your reminders <span class="count">things no document mentions: the dentist, a passport, a gift</span></h2>
+  <form class="fbar" method="post" action="/reminders">{{ csrf_field(request) }}
+    <label>What<input name="title" required placeholder="Renew passport"></label>
+    <label>Date<input name="date" type="date" required value="{{ today.isoformat() }}"></label>
+    <label>Vendor (optional)<input name="vendor"></label>
+    <label>Amount (optional)<input name="amount" size="8"></label>
+    <label>Currency<input name="currency" size="4" placeholder="{{ home_currency }}"></label>
+    <label>Repeats<select name="repeat"><option value="none">never</option><option value="monthly">monthly</option><option value="yearly">yearly</option></select></label>
+    <button type="submit">Add reminder</button>
+  </form>
+  {% if reminders %}<table><tr><th>Starts</th><th>What</th><th>Repeats</th><th class="num">Amount</th><th></th></tr>
+  {% for r in reminders %}<tr><td>{{ r.date }}</td><td>{{ r.title }}{% if r.vendor %} <span class="muted">· {{ r.vendor }}</span>{% endif %}</td><td>{{ r.repeat }}</td>
+    <td class="num">{{ money(r.amount, r.currency) if r.amount is not none else '' }}</td>
+    <td><form method="post" action="/reminders/{{ r.id }}/delete" data-confirm="Delete this reminder?">{{ csrf_field(request) }}<button class="ghost mini" type="submit">delete</button></form></td></tr>{% endfor %}</table>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,112 @@
+{
+  "e01_uk_brackenwood_energy_bill.pdf": {
+    "doc_type": "bill",
+    "vendor": "Brackenwood Energy Ltd",
+    "amount": 90.43,
+    "currency": "GBP",
+    "language": "en",
+    "country": "GB",
+    "dates": {
+      "due": "2026-12-03"
+    }
+  },
+  "e02_de_funkwelle_mobilfunkvertrag.pdf": {
+    "doc_type": "contract",
+    "vendor": "Funkwelle Mobilfunk GmbH",
+    "amount": 39.99,
+    "currency": "EUR",
+    "auto_renew": true,
+    "notice_period_days": 90,
+    "language": "de",
+    "country": "DE",
+    "dates": {
+      "renewal": "2027-03-01",
+      "notice_deadline": "2026-12-01"
+    }
+  },
+  "e03_fr_clairval_assurance_habitation.pdf": {
+    "doc_type": "policy",
+    "vendor": "Mutuelle Clairval Assurances",
+    "amount": 486.0,
+    "currency": "EUR",
+    "auto_renew": true,
+    "notice_period_days": 60,
+    "language": "fr",
+    "country": "FR",
+    "dates": {
+      "renewal": "2027-01-15",
+      "notice_deadline": "2026-11-16"
+    }
+  },
+  "e04_jp_sakuraflix_subscription.pdf": {
+    "doc_type": "subscription",
+    "vendor": "Sakuraflix K.K.",
+    "amount": 1490.0,
+    "currency": "JPY",
+    "auto_renew": true,
+    "notice_period_days": 0,
+    "country": "JP",
+    "dates": {
+      "renewal": "2026-12-21",
+      "notice_deadline": "2026-12-21"
+    }
+  },
+  "e05_ca_maplewave_internet_bill.pdf": {
+    "doc_type": "bill",
+    "vendor": "Maplewave Internet Inc.",
+    "amount": 91.08,
+    "currency": "CAD",
+    "language": "en",
+    "country": "CA",
+    "dates": {
+      "due": "2026-12-15"
+    }
+  },
+  "e06_in_shaktifit_gym_membership.pdf": {
+    "doc_type": "subscription",
+    "vendor": "ShaktiFit Gym",
+    "amount": 2499.0,
+    "currency": "INR",
+    "auto_renew": true,
+    "notice_period_days": 15,
+    "language": "en",
+    "country": "IN",
+    "dates": {
+      "renewal": "2027-01-05",
+      "notice_deadline": "2026-12-21"
+    }
+  },
+  "e07_us_crestline_security_agreement.pdf": {
+    "doc_type": "contract",
+    "vendor": "Crestline Home Security LLC",
+    "amount": 34.99,
+    "currency": "USD",
+    "auto_renew": true,
+    "notice_period_days": 60,
+    "language": "en",
+    "country": "US",
+    "dates": {
+      "renewal": "2027-02-01",
+      "notice_deadline": "2026-12-03"
+    }
+  },
+  "e08_noisy_bluegate_water_scan.pdf": {
+    "doc_type": "bill",
+    "vendor": "Bluegate Water Co.",
+    "amount": 58.2,
+    "currency": "USD",
+    "dates": {
+      "due": "2026-12-09"
+    }
+  },
+  "e09_northpeak_storage_no_dates.pdf": {
+    "doc_type": "bill",
+    "vendor": "Northpeak Storage",
+    "amount": 89.0,
+    "currency": "USD",
+    "dates": {},
+    "expect_review": [
+      "missing due date"
+    ]
+  }
+}

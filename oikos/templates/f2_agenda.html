@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Agenda · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>{{ a.member + "'s agenda" if a.member else 'Household agenda' }} <span class="count">until {{ day(a.until) }}{% if a.money %} · going out: {{ money_list(a.money) }}{% endif %}</span></h2>
+  <form class="fbar" method="get" action="/agenda"><label>Days<input name="days" type="number" min="1" max="92" value="{{ ndays }}" style="width:70px"></label>
+    <label>For<select name="member"><option value="">everyone</option>{% for m in members %}<option {{ 'selected' if m == a.member }}>{{ m }}</option>{% endfor %}</select></label><button type="submit">Show</button>
+    {% if a.member %}<a class="btn ghost" href="/member/{{ a.member|urlencode }}.ics">{{ a.member }}'s calendar feed</a>{% endif %}<span class="small muted">Print this page for the fridge.</span></form>
+  {% if a.overdue %}<h3 class="bad">Overdue</h3><ul>{% for d in a.overdue %}<li>{{ day(d.date) }}: {{ d.label }}</li>{% endfor %}</ul>{% endif %}
+  {% for d in a.days %}<h3 style="font:600 15px var(--serif);margin:14px 0 4px">{{ d.date.strftime('%A') }}, {{ day(d.date) }}</h3>
+    <ul>{% for i in d['items'] %}<li><span class="pill k-{{ i.kind }}">{{ i.kind_label }}</span> {{ i.label }}{% if i.amount is not none %} · {{ money(i.amount, i.currency) }}{% endif %}{% if i.assignee and not a.member %} · <i>{{ i.assignee }}</i>{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">Nothing due. Enjoy the week.</p>{% endfor %}
+</section>
+{% endblock %}

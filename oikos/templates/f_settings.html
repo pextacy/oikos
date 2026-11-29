@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Settings · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Settings <span class="count">home currency {{ effective.home_currency }}{% if effective.country %} · {{ effective.country }}{% endif %} · dates {{ effective.date_order }} · week starts {{ effective.week[0] }}</span></h2>
+  <form class="fform" method="post" action="/settings">{{ csrf_field(request) }}
+    {% for key, label, kind, _ in fields %}<label for="s-{{ loop.index }}">{{ label }}{% if key in overlay %} <span class="small muted">(set here)</span>{% endif %}</label>
+      {% if kind.startswith('select:') %}<select id="s-{{ loop.index }}" name="{{ key }}">{% for o in kind[7:].split(',') %}<option value="{{ o }}" {{ 'selected' if o|lower == values[key]|lower }}>{{ o or 'by country' }}</option>{% endfor %}</select>
+      {% else %}<input id="s-{{ loop.index }}" name="{{ key }}" type="{{ 'number' if kind == 'number' else 'text' }}" value="{{ values[key] }}">{% endif %}
+    {% endfor %}
+    <span></span><span><button type="submit">Save settings</button> <span class="small muted">Secrets (tokens, passwords, webhook URL) stay in the shell environment, never here.</span></span>
+  </form>
+</section>
+<div class="grid2">
+<section class="card" id="members"><h2>Household members <span class="count">assign deadlines to people</span></h2>
+  <p>{% for m in members %}<form class="inline" method="post" action="/members/delete" data-confirm="Remove {{ m }}?">{{ csrf_field(request) }}<input type="hidden" name="name" value="{{ m }}"><span class="tag">{{ m }} <button class="ghost mini" type="submit" aria-label="Remove {{ m }}">×</button></span></form>{% else %}<span class="muted small">Nobody yet.</span>{% endfor %}</p>
+  <form class="fbar" method="post" action="/members">{{ csrf_field(request) }}<label>Name<input name="name" required></label><button type="submit">Add</button></form>
+</section>
+<section class="card" id="backup"><h2>Backup</h2>
+  <p><a class="btn" href="/backup.json">Download backup (.json)</a> <a class="btn ghost" href="/backup.json?chunks=true">with search index</a> <a class="btn ghost" href="/export/documents.csv">Documents CSV</a> <a class="btn ghost" href="/export/deadlines.csv">Deadlines CSV</a></p>
+  <form class="fbar" method="post" action="/backup/restore" enctype="multipart/form-data">{{ csrf_field(request) }}
+    <label>Restore from file<input type="file" name="file" accept=".json,application/json" required></label>
+    <label>Type “replace” to confirm<input name="confirm" size="8" required></label><button type="submit">Restore</button></form>
+  <p class="small muted">Restoring replaces documents, deadlines, budgets, payments and history with the backup's contents.</p>
+</section>
+</div>
+{% endblock %}

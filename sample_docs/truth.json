@@ -1,0 +1,122 @@
+{
+  "01_nimbus_fiber_bill_nov.pdf": {
+    "doc_type": "bill",
+    "vendor": "Nimbus Fiber",
+    "amount": 64.99,
+    "dates": {
+      "due": "2026-12-08"
+    }
+  },
+  "02_vantel_mobile_contract.pdf": {
+    "doc_type": "contract",
+    "vendor": "Vantel Mobile",
+    "amount": 45.0,
+    "auto_renew": true,
+    "notice_period_days": 30,
+    "dates": {
+      "renewal": "2027-01-15",
+      "notice_deadline": "2026-12-16"
+    }
+  },
+  "03_kelvinware_dishwasher_warranty.pdf": {
+    "doc_type": "warranty",
+    "vendor": "Kelvinware Appliances",
+    "amount": 749.0,
+    "dates": {
+      "warranty_end": "2026-12-20"
+    }
+  },
+  "04_harbor_mutual_car_policy.pdf": {
+    "doc_type": "policy",
+    "vendor": "Harbor Mutual Insurance",
+    "amount": 1284.0,
+    "auto_renew": true,
+    "notice_period_days": 21,
+    "dates": {
+      "renewal": "2027-01-04",
+      "notice_deadline": "2026-12-14"
+    }
+  },
+  "05_streamly_subscription.pdf": {
+    "doc_type": "subscription",
+    "vendor": "Streamly",
+    "amount": 22.99,
+    "auto_renew": true,
+    "notice_period_days": 1,
+    "dates": {
+      "renewal": "2026-12-03",
+      "notice_deadline": "2026-12-02"
+    }
+  },
+  "06_flickbox_subscription.pdf": {
+    "doc_type": "subscription",
+    "vendor": "FlickBox",
+    "notice_period_days": 0,
+    "amount": 11.99,
+    "auto_renew": true,
+    "dates": {
+      "renewal": "2026-12-12",
+      "notice_deadline": "2026-12-12"
+    }
+  },
+  "07_cinemoth_subscription.pdf": {
+    "doc_type": "subscription",
+    "vendor": "Cinemoth",
+    "notice_period_days": 0,
+    "amount": 8.99,
+    "auto_renew": true,
+    "dates": {
+      "renewal": "2026-12-27",
+      "notice_deadline": "2026-12-27"
+    }
+  },
+  "08_tunevault_subscription.pdf": {
+    "doc_type": "subscription",
+    "vendor": "Tunevault",
+    "notice_period_days": 0,
+    "amount": 16.99,
+    "auto_renew": true,
+    "dates": {
+      "renewal": "2026-12-19",
+      "notice_deadline": "2026-12-19"
+    }
+  },
+  "09_brightline_energy_bill.pdf": {
+    "doc_type": "bill",
+    "vendor": "Brightline Energy",
+    "amount": 118.42,
+    "dates": {
+      "due": "2026-12-11"
+    }
+  },
+  "10_oakridge_lease.pdf": {
+    "doc_type": "contract",
+    "vendor": "Oakridge Property Management",
+    "amount": 1650.0,
+    "auto_renew": true,
+    "notice_period_days": 60,
+    "dates": {
+      "renewal": "2027-05-31",
+      "notice_deadline": "2027-04-01"
+    }
+  },
+  "11_ironpulse_gym_membership.pdf": {
+    "doc_type": "subscription",
+    "vendor": "IronPulse Gym",
+    "amount": 39.0,
+    "auto_renew": true,
+    "notice_period_days": 30,
+    "dates": {
+      "renewal": "2027-01-10",
+      "notice_deadline": "2026-12-11"
+    }
+  },
+  "12_lumora_laptop_warranty.pdf": {
+    "doc_type": "warranty",
+    "vendor": "Lumora Computers",
+    "amount": 1199.0,
+    "dates": {
+      "warranty_end": "2027-03-02"
+    }
+  }
+}

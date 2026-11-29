@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ y.year }} in review · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card">
+  <h2>{{ y.year }} in review <span class="actions"><a class="btn ghost" href="/year/{{ y.year - 1 }}">← {{ y.year - 1 }}</a><a class="btn ghost" href="/year/{{ y.year + 1 }}">{{ y.year + 1 }} →</a></span></h2>
+  <dl class="kv">
+    <dt>Bills dated {{ y.year }}</dt><dd>{{ y.bills|length }} · {{ money(y.bills_total, y.currency) }}{% if y.unconverted %} + {{ money_list(y.unconverted) }}{% endif %}</dd>
+    <dt>Payments logged</dt><dd>{{ money(payments.total, y.currency) }}</dd>
+    <dt>Recurring run-rate now</dt><dd>{{ money(y.run_rate_monthly, y.currency) }} a month · {{ money(y.run_rate_yearly, y.currency) }} a year</dd>
+    <dt>Documents added</dt><dd>{{ y.documents_added }}</dd>
+    <dt>Cancelled</dt><dd>{% for s in y.cancelled %}{{ s.vendor }} ({{ money(s.monthly, s.currency) }}/mo){{ ', ' if not loop.last }}{% else %}nothing{% endfor %}</dd>
+    <dt>Warranties ending</dt><dd>{% for w in y.warranties_ending %}{{ w.item or w.vendor }} ({{ day(w.end) }}){{ ', ' if not loop.last }}{% else %}none{% endfor %}</dd>
+  </dl>
+</section>
+<div class="grid2">
+<section class="card"><h2>Bills by vendor</h2><table>{% for v, amt in y.by_vendor %}<tr><td><a href="/vendor/{{ v|urlencode }}">{{ v }}</a></td><td class="num">{{ money(amt, y.currency) }}</td></tr>{% else %}<tr><td class="muted">No bills dated {{ y.year }}.</td></tr>{% endfor %}</table></section>
+<section class="card"><h2>Where the money goes</h2><table>{% for c in y.categories %}<tr><td>{{ c.category }}</td><td class="num">{{ money(c.yearly, y.currency) }}/yr</td></tr>{% endfor %}</table></section>
+</div>
+{% endblock %}

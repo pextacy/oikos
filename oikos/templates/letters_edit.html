@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Letter to {{ l.vendor or 'vendor' }} · Oikos{% endblock %}
+{% block body %}
+<p><a href="/letters">← all letters</a>{% if l.doc_id %} · <a href="/doc/{{ l.doc_id }}">source document</a>{% endif %}</p>
+<section class="card">
+  <h2>{{ {'cancel':'Cancellation / non-renewal','warranty_claim':'Warranty claim','price_hike':'Price increase'}.get(l.kind, l.kind) }} · {{ l.vendor }}
+    <span class="count">{% if status == 'sent' %}<span class="pill k-warranty_end">sent {{ (l.sent_at or '')[:10] }}</span>{% else %}<span class="pill k-due">draft</span>{% endif %}</span>
+  </h2>
+  {% if l.warnings %}{% for w in l.warnings %}<div class="alert">{{ w }}</div>{% endfor %}{% endif %}
+  {% if l.facts and l.facts.doc_name is defined %}
+  <p class="small muted">Facts from {{ l.facts.doc_name }}:
+    {% if l.facts.account %}account {{ l.facts.account }} · {% endif %}
+    {% if l.facts.renewal %}renews {{ l.facts.renewal }} · {% endif %}
+    {% if l.facts.notice_deadline %}cancel by {{ l.facts.notice_deadline }} · {% endif %}
+    {% if l.facts.warranty_end %}warranty ends {{ l.facts.warranty_end }} · {% endif %}
+    written by {{ l.writer }}{% if l.fact_check %} · fact check <span class="{{ 'ok' if l.fact_check.ok else 'bad' }}">{{ 'passed' if l.fact_check.ok else 'failed' }}</span>{% if l.fact_check.rejected_llm %} (model rewrite rejected, template used){% endif %}{% endif %}
+  </p>
+  {% endif %}
+  <form method="post" action="/letters" id="letter-form">
+    <input type="hidden" name="csrf" value="{{ csrf or '' }}">
+    <input type="hidden" name="doc_id" value="{{ l.doc_id }}">
+    <input type="hidden" name="kind" value="{{ l.kind }}">
+    <input type="hidden" name="persona" value="{{ l.persona or persona }}">
+    <input type="hidden" name="writer" value="{{ l.writer or 'edited' }}">
+    {% if letter_id %}<input type="hidden" name="letter_id" value="{{ letter_id }}">{% endif %}
+    <p><label class="small muted">To (vendor email, if known)<br>
+      <input name="to_email" id="to_email" value="{{ l.to_email or '' }}" placeholder="not found in the document" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px"></label></p>
+    <p><label class="small muted">Subject<br>
+      <input name="subject" id="subject" value="{{ l.subject }}" style="width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:15px var(--sans)"></label></p>
+    <p><label class="small muted">Letter<br>
+      <textarea name="body" id="body" rows="20" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:15px/1.6 var(--serif);background:#fff">{{ l.body }}</textarea></label></p>
+    <p style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="submit">{{ 'Save changes' if letter_id else 'Save draft' }}</button>
+      <button type="button" class="ghost" id="copy">Copy to clipboard</button>
+      <button type="button" class="ghost" id="dl">Download .txt</button>
+      <a class="btn ghost" id="mailto" href="{% if l.to_email %}mailto:{{ l.to_email }}?subject={{ l.subject|urlencode }}&body={{ l.body|urlencode }}{% else %}#{% endif %}" {% if not l.to_email %}style="display:none"{% endif %}>Open in email app</a>
+      <span class="small muted" id="copied"></span>
+    </p>
+  </form>
+  {% if letter_id and status != 'sent' %}
+  <form method="post" action="/letters/{{ letter_id }}/sent" style="margin-top:8px">
+    <input type="hidden" name="csrf" value="{{ csrf or '' }}">
+    <label class="small muted">Sent on <input type="date" name="sent_on"></label>
+    <button class="ghost">Mark as sent</button>
+  </form>
+  {% endif %}
+  {% if l.ps %}
+  <div class="answer" style="margin-top:16px"><span class="small muted">Not part of the letter:</span>
+    <div class="a">{{ l.ps }}</div></div>
+  {% endif %}
+  <p class="small muted">Oikos drafts the letter; you send it. Keep the vendor's written confirmation.</p>
+</section>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function full(){return "Subject: "+$("subject").value+"\n\n"+$("body").value.trim()+"\n";}
+  function refreshMail(){
+    var to=$("to_email").value.trim(), a=$("mailto");
+    if(!to){a.style.display="none";return;}
+    a.style.display="";
+    a.href="mailto:"+encodeURIComponent(to).replace(/%40/g,"@")+"?subject="+encodeURIComponent($("subject").value)+"&body="+encodeURIComponent($("body").value);
+  }
+  ["to_email","subject","body"].forEach(function(id){$(id).addEventListener("input",refreshMail)});
+  $("copy").addEventListener("click",function(){
+    var t=full();
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){$("copied").textContent="Copied."},
+      function(){$("body").select();document.execCommand("copy");$("copied").textContent="Copied.";});
+  });
+  $("dl").addEventListener("click",function(){
+    var blob=new Blob([full()],{type:"text/plain"}), a=document.createElement("a");
+    a.href=URL.createObjectURL(blob); a.download="oikos-letter-{{ (l.vendor or 'vendor')|lower|replace(' ','-') }}.txt";
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+})();
+</script>
+{% endblock %}

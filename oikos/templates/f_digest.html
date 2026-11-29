@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Digest #{{ d.id }} · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<p><a href="/history#digests">← all digests</a></p>
+<section class="card"><h2>Digest #{{ d.id }} <span class="count">{{ d.persona }} · {{ d.created_at[:16].replace('T',' ') }} UTC · {{ d.writer }} · delivered: {{ d.delivered or 'web only' }}</span></h2>
+  <div class="digest">{{ d.text }}</div>
+  <div class="parity">Fact parity: {% if d.parity_ok %}<span class="ok">✓ {{ d.parity.checked }} amounts and dates preserved</span>{% else %}<span class="bad">✗ {{ d.parity }}</span>{% endif %}</div>
+</section>
+{% endblock %}

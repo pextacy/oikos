@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}History · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card" id="changes"><h2>What changed since {{ since[:10] }}
+  <form method="get" action="/history"><input type="date" name="since" value="{{ since[:10] }}" aria-label="Since"><button class="ghost" type="submit">Show</button></form></h2>
+  <ul>
+    <li>{{ changes.documents|length }} document(s) read{% if changes.documents %}: {% for d in changes.documents[:10] %}<a href="/doc/{{ d.id }}">{{ d.name }}</a>{{ ', ' if not loop.last }}{% endfor %}{% endif %}</li>
+    <li>{{ changes.alerts|length }} alert(s){% for a in changes.alerts[:5] %}<div class="small muted">{{ a.message }}</div>{% endfor %}</li>
+    <li>{{ changes.payments|length }} payment(s) logged{% for p in changes.payments[:5] %} · {{ p.vendor }} {{ money(p.amount, p.currency) }}{% endfor %}</li>
+    <li>{{ changes.cancelled|length }} cancellation(s){% for s in changes.cancelled %} · {{ s.vendor }}{% endfor %}</li>
+    <li>{{ changes.edits|length }} edit(s): corrections, archive, reviews, deadline changes</li>
+  </ul>
+</section>
+<div class="grid2">
+<section class="card" id="questions"><h2>Questions asked
+  <form method="post" action="/questions/clear" data-confirm="Clear the question history?">{{ csrf_field(request) }}<button class="ghost" type="submit">Clear</button></form></h2>
+  {% for qq in questions %}<div style="margin-bottom:10px"><b>{{ qq.q }}</b> <span class="small muted">{{ qq.created_at[:16].replace('T',' ') }} · {{ qq.method }}</span><div class="small">{{ qq.answer[:300] }}</div>
+    <form class="inline" method="post" action="/ask">{{ csrf_field(request) }}<input type="hidden" name="q" value="{{ qq.q }}"><button class="ghost mini" type="submit">ask again</button></form></div>
+  {% else %}<p class="muted small">No questions yet.</p>{% endfor %}
+</section>
+<section class="card" id="digests"><h2>Digests</h2>
+  <table>{% for g in digests %}<tr><td><a href="/digests/{{ g.id }}">#{{ g.id }}</a></td><td>{{ g.persona }}</td><td class="small">{{ g.created_at[:16].replace('T',' ') }}</td>
+    <td>{{ '✓' if g.parity_ok else '✗' }} {{ g.writer }}</td><td class="small muted">{{ g.delivered or 'web' }}</td></tr>{% else %}<tr><td class="muted">None yet.</td></tr>{% endfor %}</table>
+</section>
+</div>
+<section class="card" id="activity"><h2>Activity log <span class="count">{{ total }} events</span></h2>
+  <form class="fbar" method="get" action="/history"><label>Kind<select name="kind"><option value="">all</option>{% for k in kinds %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label><button type="submit">Filter</button></form>
+  <div class="events" style="max-height:none">{% for e in events %}<div>{{ e.created_at[:16].replace('T',' ') }} {{ e.kind }} · {{ e.message }}</div>{% endfor %}</div>
+  <p class="small">{% if page_ > 1 %}<a href="/history?kind={{ kind }}&amp;page_={{ page_ - 1 }}#activity">← newer</a>{% endif %} page {{ page_ }} of {{ pages }} {% if page_ < pages %}<a href="/history?kind={{ kind }}&amp;page_={{ page_ + 1 }}#activity">older →</a>{% endif %}</p>
+</section>
+{% endblock %}

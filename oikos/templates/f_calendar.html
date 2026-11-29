@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Calendar · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card">
+  <h2>{{ first.strftime('%B %Y') }} <span class="count">{{ count }} item(s)</span>
+    <span class="actions"><a class="btn ghost" href="/calendar?month={{ prev }}">← {{ prev }}</a><a class="btn ghost" href="/calendar">Today</a><a class="btn ghost" href="/calendar?month={{ next }}">{{ next }} →</a><a class="btn ghost" href="/planner.ics">Subscribe (.ics)</a></span></h2>
+  <table class="cal"><tr>{% for w in weekdays %}<th>{{ w }}</th>{% endfor %}</tr>
+  {% for week in weeks %}<tr>{% for c in week %}
+    <td class="{{ 'out' if not c.in_month }} {{ 'today' if c.date == today }}"><div class="n">{{ c.date.day }}</div>
+      {% for d in c['items'] %}<div class="ev pill k-{{ d.kind }}" title="{{ d.kind_label }}: {{ d.label }}{% if d.amount is not none %} · {{ money(d.amount, d.currency) }}{% endif %}">
+        {% if d.manual %}{{ d.label }}{% else %}<a href="/doc/{{ d.doc_id }}" style="color:inherit">{{ d.vendor or d.label }}</a>{% endif %}{% if d.amount is not none %} {{ money(d.amount, d.currency) }}{% endif %}</div>{% endfor %}
+    </td>{% endfor %}</tr>{% endfor %}
+  </table>
+  <p class="small muted">Done and snoozed items are hidden. Week start follows your country (Settings → Week starts on).</p>
+</section>
+{% endblock %}

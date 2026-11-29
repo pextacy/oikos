@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Money · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<div class="grid2">
+<section class="card" id="categories">
+  <h2>Recurring costs <span class="count">≈ {{ money(total, home_currency) }} a month · {{ money(total * 12, home_currency) }} a year{% if unconverted %} + {{ money_list(unconverted) }} (no exchange rate){% endif %}</span></h2>
+  <table><tr><th>Category</th><th class="num">Monthly</th><th>Share</th><th>Items</th></tr>
+  {% for c in categories %}<tr><td>{{ c.category }}</td><td class="num">{{ money(c.monthly, home_currency) }}{% if c.unconverted %}<div class="small muted">+ {{ money_list(c.unconverted) }}</div>{% endif %}</td>
+    <td><div class="meter"><i style="width:{{ (c.share * 100)|round(1) }}%"></i></div></td>
+    <td class="small">{% for i in c['items'] %}<a href="/vendor/{{ i.vendor|urlencode }}">{{ i.vendor }}</a> {{ money(i.monthly, i.currency) }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No recurring costs found yet.</td></tr>{% endfor %}</table>
+</section>
+
+<section class="card" id="budgets">
+  <h2>Budgets <span class="count">monthly, in {{ home_currency }}</span></h2>
+  {% if budgets %}<table><tr><th>Category</th><th class="num">Spent</th><th class="num">Budget</th><th></th></tr>
+  {% for b in budgets %}<tr><td>{{ b.category }}</td><td class="num {{ 'bad' if b.over }}">{{ money(b.spent, home_currency) }}</td><td class="num">{{ money(b.limit, home_currency) }}</td>
+    <td><div class="meter {{ 'over' if b.over }}"><i style="width:{{ [((b.pct or 0) * 100), 100]|min|round(1) }}%"></i></div>{% if b.over %}<span class="small bad">over by {{ money(b.spent - b.limit, home_currency) }}</span>{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+  <form class="fbar" method="post" action="/budgets">{{ csrf_field(request) }}
+    <label>Category<select name="category">{% for c in all_categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Monthly limit (empty removes)<input name="limit" size="10"></label><button type="submit">Save budget</button></form>
+</section>
+</div>
+
+<section class="card" id="forecast">
+  <h2>Next 12 months <span class="count">expected outgoings from your documents and reminders</span></h2>
+  <div class="bars" role="img" aria-label="Monthly forecast">{% for m in forecast %}<div class="b" style="height:{{ (m.total / peak * 100)|round(1) }}%" title="{{ m.label }}: {{ money(m.total, home_currency) }}"><span>{{ money(m.total, home_currency) }}</span></div>{% endfor %}</div>
+  <div class="bars-l">{% for m in forecast %}<div>{{ m.label }}</div>{% endfor %}</div>
+  <details><summary class="small">Details per month</summary><table>{% for m in forecast %}<tr><td>{{ m.label }}</td><td class="num">{{ money(m.total, home_currency) }}{% if m.unconverted %} + {{ money_list(m.unconverted) }}{% endif %}</td>
+    <td class="small muted">{% for i in m['items'] if i.why != 'monthly' %}{{ i.vendor }} ({{ i.why }}){{ ', ' if not loop.last }}{% endfor %}</td></tr>{% endfor %}</table></details>
+</section>
+
+<div class="grid2">
+<section class="card" id="audit">
+  <h2>Subscription audit <span class="count">cost per use, worst value first</span></h2>
+  <table><tr><th>Subscription</th><th class="num">Monthly</th><th>Usage</th><th class="num">Per use</th><th>Verdict</th></tr>
+  {% for a in audit %}<tr><td><a href="/doc/{{ a.doc_id }}/manage">{{ a.vendor }}</a> <span class="small muted">{{ a.item }}</span></td><td class="num">{{ money(a.monthly, a.currency) }}</td>
+    <td class="small">{% if a.usage %}{{ a.usage.evidence }}{% else %}—{% endif %}</td><td class="num">{{ money(a.per_use, a.per_use_currency) if a.per_use is not none else '—' }}</td>
+    <td><span class="pill {{ 'k-notice_deadline' if a.verdict.startswith('unused') else 'k-due' if a.verdict == 'poor value' else 'k-warranty_end' if a.verdict == 'good value' else 'k-renewal' }}">{{ a.verdict }}</span></td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No subscriptions on file.</td></tr>{% endfor %}</table>
+</section>
+
+<section class="card" id="vault">
+  <h2>Warranty vault <span class="count">{{ vault|length }}</span></h2>
+  <table><tr><th>Item</th><th>Covered until</th><th>Cover left</th></tr>
+  {% for w in vault %}<tr class="{{ 'u-past' if w.state == 'expired' }}"><td><a href="/doc/{{ w.doc_id }}">{{ w.item or w.vendor }}</a><div class="small muted">{{ w.vendor }}{% if w.price is not none %} · {{ money(w.price, w.currency) }}{% endif %}</div></td>
+    <td><div class="date">{{ day(w.end) }}</div><div class="left">{{ days_left(w.days_left) }}</div></td>
+    <td>{% if w.pct_left is not none %}<div class="meter {{ 'over' if w.state == 'ending' }}"><i style="width:{{ (w.pct_left * 100)|round(1) }}%"></i></div>{% endif %}<span class="small">{{ w.state }}</span></td></tr>
+  {% else %}<tr><td colspan="3" class="muted">No warranties on file.</td></tr>{% endfor %}</table>
+</section>
+</div>
+
+<div class="grid2">
+<section class="card" id="savings">
+  <h2>Savings <span class="count">from things you cancelled</span></h2>
+  <p>Saving {{ money(savings.monthly, home_currency) }} a month ({{ money(savings.yearly, home_currency) }} a year). Saved so far: <b>{{ money(savings.so_far, home_currency) }}</b>{% if savings.unconverted_so_far %} + {{ money_list(savings.unconverted_so_far) }}{% endif %}.</p>
+  {% if savings['items'] %}<table>{% for s in savings['items'] %}<tr><td>{{ s.vendor }} <span class="small muted">{{ s.item }}</span></td><td>since {{ s.cancelled_on }}</td><td class="num">{{ money(s.monthly, s.currency) }}/mo</td>
+    <td><form method="post" action="/savings/{{ s.id }}/undo" data-confirm="Undo this cancellation?">{{ csrf_field(request) }}<button class="ghost mini" type="submit">undo</button></form></td></tr>{% endfor %}</table>
+  {% else %}<p class="small muted">Open a subscription or contract and choose “I cancelled this” to start counting.</p>{% endif %}
+</section>
+
+<section class="card" id="payments">
+  <h2>Payments {{ year }} <span class="count">{{ money(payment_totals.total, home_currency) }} logged</span>
+    <span class="actions"><a class="btn ghost" href="/money?year={{ year - 1 }}#payments">{{ year - 1 }}</a><a class="btn ghost" href="/year/{{ year }}">Year in review</a></span></h2>
+  {% if payments %}<table><tr><th>Paid</th><th>To</th><th class="num">Amount</th><th>How</th><th></th></tr>
+  {% for p in payments %}<tr><td>{{ p.paid_on }}</td><td>{{ p.vendor }}</td><td class="num">{{ money(p.amount, p.currency) }}</td><td class="small">{{ p.method or '' }} {{ p.note or '' }}</td>
+    <td><form method="post" action="/payments/{{ p.id }}/delete" data-confirm="Remove this payment?">{{ csrf_field(request) }}<button class="ghost mini" type="submit">×</button></form></td></tr>{% endfor %}</table>
+  {% else %}<p class="small muted">No payments logged. Press “Paid” on a bill in the planner, or add one:</p>{% endif %}
+  <form class="fbar" method="post" action="/planner/pay">{{ csrf_field(request) }}<input type="hidden" name="next" value="/money#payments">
+    <label>To<input name="vendor" required></label><label>Amount<input name="amount" required size="8"></label>
+    <label>Currency<input name="currency" size="4" placeholder="{{ home_currency }}"></label><label>On<input type="date" name="paid_on" value="{{ today.isoformat() }}"></label>
+    <label>How<input name="method" size="10" placeholder="card, transfer"></label><button type="submit">Log payment</button></form>
+</section>
+</div>
+{% endblock %}

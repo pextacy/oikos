@@ -1,0 +1,31 @@
+<style>
+.fbar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:0 0 14px}
+.fbar label{display:flex;flex-direction:column;font-size:11px;color:var(--muted);gap:2px}
+.fbar input,.fbar select,.fform input,.fform select,.fform textarea{font:14px var(--sans);padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.fform{display:grid;grid-template-columns:240px 1fr;gap:8px 14px;align-items:center}
+.fform textarea{min-height:90px}
+.inline{display:inline-flex;gap:4px;align-items:center;margin:2px 0}
+.inline input,.inline select{font:12px var(--sans);padding:3px 6px;border:1px solid var(--line);border-radius:5px}
+button.mini,.btn.mini{padding:2px 8px;font-size:12px}
+.k-reminder{background:#ece6f6;color:#5b3f8c}
+.k-return_by{background:#fde7f1;color:#8c2a5b}.k-maintenance{background:#e6eef0;color:#2f5d66}.k-trial_end{background:#fff1c9;color:#7a5a00}
+@media print{header.top,.fnav,footer,form,.banner,.uncle-banner,.flashes{display:none!important}section.card{border:0;padding:0}}
+.st-done td{opacity:.55}.st-done .date{text-decoration:line-through}
+.bars{display:flex;align-items:flex-end;gap:6px;height:140px;margin:8px 0 4px}
+.bars .b{flex:1;background:var(--sky);border-radius:4px 4px 0 0;min-height:2px;position:relative}
+.bars .b span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--muted);white-space:nowrap}
+.bars-l{display:flex;gap:6px}.bars-l div{flex:1;text-align:center;font-size:10px;color:var(--muted)}
+.meter{height:8px;background:var(--line);border-radius:99px;overflow:hidden;min-width:80px}
+.meter i{display:block;height:100%;background:var(--sage)}
+.meter.over i{background:var(--cranberry)}
+.cal{width:100%;table-layout:fixed}.cal td{height:96px;vertical-align:top;padding:4px;border:1px solid var(--line)}
+.cal td.out{background:#f3ede3;opacity:.6}.cal td.today{outline:2px solid var(--pumpkin)}
+.cal .n{font:600 12px var(--sans);color:var(--muted)}.cal .ev{font-size:11px;margin-top:3px;padding:2px 4px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#efe7da;margin:1px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px}@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+.spark{color:var(--sky)}
+.fnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}.fnav a{font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:99px;text-decoration:none;color:var(--ink)}
+.fnav a.on{background:var(--ink);color:var(--paper)}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+</style>
+<nav class="fnav" aria-label="Household">{% for href, label in nav %}<a href="{{ href }}" class="{{ 'on' if request.url.path.startswith(href) else '' }}">{{ label }}</a>{% endfor %}<a href="/">Home</a></nav>

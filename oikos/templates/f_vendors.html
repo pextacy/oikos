@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Vendors · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card"><h2>Vendors <span class="count">{{ vendors|length }}</span></h2>
+<table><tr><th>Vendor</th><th class="num">Documents</th><th class="num">Monthly</th></tr>
+{% for v in vendors %}<tr><td><a href="/vendor/{{ v.vendor|urlencode }}">{{ v.vendor }}</a></td><td class="num">{{ v.documents }}</td><td class="num">{{ money(v.monthly, home_currency) if v.monthly else '' }}</td></tr>
+{% else %}<tr><td class="muted">No vendors yet.</td></tr>{% endfor %}</table></section>
+{% endblock %}

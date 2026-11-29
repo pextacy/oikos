@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Documents · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<section class="card">
+  <h2>Documents <span class="count">{{ rows|length }} shown</span><span class="actions"><a class="btn ghost" href="/export/documents.csv">CSV</a></span></h2>
+  <form class="fbar" method="get" action="/documents">
+    <label>Search (text, vendor, notes, tags)<input name="q" value="{{ q }}"></label>
+    <label>Type<select name="type"><option value="">any</option>{% for t in types %}<option {{ 'selected' if t == type }}>{{ t }}</option>{% endfor %}</select></label>
+    <label>Category<select name="category"><option value="">any</option>{% for c in categories %}<option {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Tag<select name="tag"><option value="">any</option>{% for t, n in tags %}<option value="{{ t }}" {{ 'selected' if t == tag }}>{{ t }} ({{ n }})</option>{% endfor %}</select></label>
+    <label>Show<select name="show">{% for k, l in [('active','Active'),('review','Needs review'),('archived','Archived'),('all','All')] %}<option value="{{ k }}" {{ 'selected' if k == show }}>{{ l }} ({{ counts[k] }})</option>{% endfor %}</select></label>
+    <button type="submit">Filter</button> <a class="btn ghost" href="/documents">Reset</a>
+  </form>
+  <table><tr><th>Document</th><th>Type</th><th>Vendor</th><th>Category</th><th>Tags</th></tr>
+  {% for d in rows %}<tr class="{{ 'u-past' if d.archived }}">
+    <td><a href="/doc/{{ d.id }}">{{ d.name }}</a> · <a class="small" href="/doc/{{ d.id }}/manage">manage</a>
+      {% if d.needs_review %}<div><span class="pill review">needs review</span> <span class="small muted">{{ d.reasons|join(', ') }}</span></div>{% endif %}
+      {% if d.duplicate_of %}<div class="small muted">duplicate: hidden from deadlines</div>{% endif %}
+      {% if d.archived %}<div class="small muted">archived</div>{% endif %}</td>
+    <td>{{ d.x.doc_type if d.x else '—' }}</td><td>{% if d.x and d.x.vendor %}<a href="/vendor/{{ d.x.vendor|urlencode }}">{{ d.x.vendor }}</a>{% endif %}</td>
+    <td>{{ d.category or '' }}</td><td>{% for t in d.tag_list %}<a class="tag" href="/documents?tag={{ t|urlencode }}">{{ t }}</a>{% endfor %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No documents match.</td></tr>{% endfor %}</table>
+</section>
+{% endblock %}

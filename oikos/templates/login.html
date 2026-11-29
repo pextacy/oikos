@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in · Oikos{% endblock %}
+{% block body %}
+<section class="card login" aria-labelledby="login-h">
+  <h2 id="login-h">Log in</h2>
+  <p class="small muted">This Oikos keeps a household's bills and contracts. Enter the passcode set on the Sprite.</p>
+  {% if error %}<p class="bad" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    {{ csrf_field(request) }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="passcode">Passcode</label>
+    <input type="password" id="passcode" name="passcode" autocomplete="current-password" required autofocus>
+    <button type="submit">Log in</button>
+  </form>
+</section>
+{% endblock %}

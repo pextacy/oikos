@@ -1,0 +1,53 @@
+{% if full %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{ q }} · Oikos</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{ version }}">
+</head>
+<body class="{{ 'uncle' if persona == 'uncle' else '' }}">
+<main id="main" style="max-width:820px;margin:0 auto;padding:16px">
+<p><a href="/">← back</a></p>
+<section class="card">
+<h2>{{ q }}</h2>
+{% endif %}
+<div class="answer agent" data-session="{{ session }}">
+  <div class="a">{{ r.answer }}</div>
+  {% if r.sources %}
+  <ol>
+    {% for s in r.sources %}
+    <li value="{{ s.n }}"><a href="/doc/{{ s.doc_id|urlencode }}">{{ s.name }}</a>{% if s.link %} · <a href="{{ s.link|safe_url }}" target="_blank" rel="noopener noreferrer">{{ 'open in Box' if 'box.com' in s.link else 'open file' }}</a>{% endif %}
+      <span class="muted">· {{ s.fact }}</span></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if r.steps %}
+  <details style="margin-top:8px">
+    <summary class="small">How Oikos found this ({{ r.steps|length }} step{{ '' if r.steps|length == 1 else 's' }})</summary>
+    <ol class="small">
+      {% for st in r.steps %}
+      <li><code>{{ st.tool }}</code>{% if st.args %}({% for k, v in st.args.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}
+        <span class="muted">→ {{ st.summary }}{% if st.ms %} · {{ st.ms }} ms{% endif %}</span></li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+  <div class="small muted" style="margin-top:6px">{{ r.method }}{% if r.parity %} · parity {{ '✓' if r.parity.ok else '✗' }}{% endif %}</div>
+  <form class="ask" method="post" action="/agent/ask" style="margin-top:10px">
+    {{ csrf_field(request) }}
+    <input type="hidden" name="session" value="{{ session }}">
+    <input type="hidden" name="persona" value="{{ persona }}">
+    <label for="agent-q-{{ session }}" class="sr-only">Ask a follow-up question</label>
+    <input name="q" id="agent-q-{{ session }}" maxlength="500" placeholder="Ask a follow-up" required>
+    <button type="submit">Ask</button>
+  </form>
+</div>
+{% if full %}
+</section>
+</main>
+</body>
+</html>
+{% endif %}

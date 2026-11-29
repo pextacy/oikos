@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Household · Oikos{% endblock %}
+{% block body %}{% include "f_style.html" %}
+<p class="small"><a href="/contacts">Contacts</a> · <a href="/agenda">Agenda</a> · <a href="/emergency">Emergency sheet</a> · <a href="/trash">Trash</a> · <a href="/export/assets.csv">Inventory CSV</a></p>
+<section class="card" id="inventory">
+  <h2>What you own <span class="count">{{ items|length }} items · {{ money(value.total, value.currency) }} purchase value{% if value.unconverted %} + {{ money_list(value.unconverted) }}{% endif %}</span></h2>
+  <table><tr><th>Item</th><th>Bought</th><th class="num">Price</th><th>Warranty</th><th>Return by</th><th></th></tr>
+  {% for a in items %}<tr><td><b>{{ a.name }}</b><div class="small muted">{{ a.category }}{% if a.vendor %} · {{ a.vendor }}{% endif %}{% if a.location %} · {{ a.location }}{% endif %}{% if a.serial_last4 %} · serial …{{ a.serial_last4 }}{% endif %}</div></td>
+    <td>{{ a.purchased_on or '' }}</td><td class="num">{{ money(a.price, a.currency) if a.price is not none else '' }}</td>
+    <td>{% if a.warranty %}<a href="/doc/{{ a.warranty.doc_id }}">{{ day(a.warranty.end) if a.warranty.end else a.warranty.name }}</a>{% if a.warranty.days_left is not none %}<div class="left">{{ days_left(a.warranty.days_left) }}</div>{% endif %}
+      {% elif suggest[a.id] %}{% for s in suggest[a.id] %}<form class="inline" method="post" action="/assets/{{ a.id }}/link">{{ csrf_field(request) }}<input type="hidden" name="doc_id" value="{{ s.doc_id }}"><button class="ghost mini" type="submit">link {{ s.item or s.name }}?</button></form>{% endfor %}
+      {% else %}<span class="small muted">none on file</span>{% endif %}</td>
+    <td>{% if a.return_by %}{{ a.return_by }}{% if a.return_days_left is not none and a.return_days_left >= 0 %}<div class="left">{{ days_left(a.return_days_left) }}</div>{% endif %}{% endif %}</td>
+    <td>{% with t_table='assets', t_id=a.id, t_next='/assets' %}{% include "f2_trashbtn.html" %}{% endwith %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">Nothing listed yet. It helps with warranties, returns and insurance claims.</td></tr>{% endfor %}</table>
+  <form class="fbar" method="post" action="/assets" style="margin-top:10px">{{ csrf_field(request) }}
+    <label>Item<input name="name" required placeholder="Dishwasher"></label>
+    <label>Kind<select name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+    <label>Bought from<input name="vendor" size="12"></label><label>Bought on<input type="date" name="purchased_on"></label>
+    <label>Price<input name="price" size="8"></label><label>Currency<input name="currency" size="4" placeholder="{{ home_currency }}"></label>
+    <label>Serial (only last 4 kept)<input name="serial" size="10"></label><label>Where<input name="location" size="10"></label>
+    <label>Return window (days)<input name="return_days" size="4"></label><button type="submit">Add</button></form>
+  <form class="fbar" method="post" action="/import/assets" enctype="multipart/form-data">{{ csrf_field(request) }}<label>Import a CSV ({{ 'name, category, vendor, purchased_on, price, currency, location, return_by, notes' }})<input type="file" name="file" accept=".csv,text/csv" required></label><button class="ghost" type="submit">Import</button></form>
+</section>
+
+<div class="grid2">
+<section class="card" id="maintenance">
+  <h2>Maintenance <span class="count">{% if maint_costs.total %}{{ money(maint_costs.total, maint_costs.currency) }} spent this year{% endif %}</span></h2>
+  <table>{% for m in maintenance %}<tr class="{{ 'u-urgent' if m.days_left <= 7 }}"><td><b>{{ m.task }}</b>{% if m.asset %} <span class="small muted">{{ m.asset }}</span>{% endif %}<div class="small muted">every {{ m.interval_months }} month(s){% if m.last_done %} · last {{ m.last_done }}{% endif %}</div></td>
+    <td><div class="date">{{ day(m.next_due) }}</div><div class="left">{{ days_left(m.days_left) }}</div></td>
+    <td><form class="inline" method="post" action="/maintenance/{{ m.id }}/done">{{ csrf_field(request) }}<input type="date" name="done_on" value="{{ today.isoformat() }}" aria-label="Done on"><input name="cost" size="6" placeholder="cost" aria-label="Cost"><button class="mini" type="submit">Done</button></form>
+      {% with t_table='maintenance', t_id=m.id, t_next='/assets#maintenance' %}{% include "f2_trashbtn.html" %}{% endwith %}</td></tr>
+  {% else %}<tr><td class="muted">Boiler service, smoke alarms, car service, gutters…</td></tr>{% endfor %}</table>
+  <form class="fbar" method="post" action="/maintenance">{{ csrf_field(request) }}<label>Task<input name="task" required placeholder="Boiler service"></label>
+    <label>Every (months)<input name="interval_months" type="number" min="1" max="240" value="12" style="width:70px"></label>
+    <label>For<select name="asset_id"><option value="">—</option>{% for a in items %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
+    <label>Last done<input type="date" name="last_done"></label><button type="submit">Add</button></form>
+</section>
+
+<section class="card" id="board">
+  <h2>Household notes</h2>
+  {% for n in board %}<div class="alert {{ 'cheaper_plan' if n.pinned }}">{{ n.text }} <span class="small muted">{{ n.author or '' }} · {{ n.created_at[:10] }}</span>
+    <form method="post" action="/board/{{ n.id }}/pin">{{ csrf_field(request) }}<input type="hidden" name="pinned" value="{{ '0' if n.pinned else '1' }}"><button class="ghost mini" type="submit">{{ 'unpin' if n.pinned else 'pin' }}</button></form>
+    {% with t_table='board', t_id=n.id, t_next='/assets#board' %}{% include "f2_trashbtn.html" %}{% endwith %}</div>{% endfor %}
+  <form class="fbar" method="post" action="/board">{{ csrf_field(request) }}<label>Note<input name="text" required size="30" placeholder="Wi-Fi password is on the router"></label>
+    <label>From<select name="author"><option value="">—</option>{% for m in members %}<option>{{ m }}</option>{% endfor %}</select></label>
+    <label>Pin<select name="pinned"><option value="">no</option><option value="1">yes (shows on the emergency sheet)</option></select></label><button type="submit">Post</button></form>
+</section>
+</div>
+
+<div class="grid2">
+<section class="card" id="income">
+  <h2>Income & cash flow</h2>
+  <dl class="kv"><dt>Income</dt><dd>{{ money(flow.income, flow.currency) }} a month{% if flow.unconverted_income %} + {{ money_list(flow.unconverted_income) }}{% endif %}</dd>
+    <dt>Recurring costs</dt><dd>{{ money(flow.costs, flow.currency) }}{% if flow.unconverted_costs %} + {{ money_list(flow.unconverted_costs) }}{% endif %}</dd>
+    <dt>Saving for goals</dt><dd>{{ money(flow.goals, flow.currency) }}</dd>
+    <dt>Left over</dt><dd class="{{ 'bad' if flow.left < 0 else 'ok' }}">{{ money(flow.left, flow.currency) }}{% if flow.savings_rate is not none %} ({{ (flow.savings_rate * 100)|round(1) }}% of income){% endif %}</dd></dl>
+  <table style="margin-top:10px">{% for i in income %}<tr><td>{{ i.name }}{% if i.member %} <span class="small muted">{{ i.member }}</span>{% endif %}</td><td class="num">{{ money(i.amount, i.currency) }} {{ i.period }}</td>
+    <td>{% with t_table='income', t_id=i.id, t_next='/assets#income' %}{% include "f2_trashbtn.html" %}{% endwith %}</td></tr>{% endfor %}</table>
+  <form class="fbar" method="post" action="/income">{{ csrf_field(request) }}<label>Source<input name="name" required placeholder="Salary"></label><label>Amount<input name="amount" required size="8"></label>
+    <label>Every<select name="period">{% for p in periods %}<option {{ 'selected' if p == 'monthly' }}>{{ p }}</option>{% endfor %}</select></label>
+    <label>Currency<input name="currency" size="4" placeholder="{{ home_currency }}"></label>
+    <label>Whose<select name="member"><option value="">—</option>{% for m in members %}<option>{{ m }}</option>{% endfor %}</select></label><button type="submit">Add</button></form>
+</section>
+
+<section class="card" id="goals">
+  <h2>Savings goals</h2>
+  {% for g in goals %}<div style="margin-bottom:10px"><b>{{ g.name }}</b> <span class="small muted">{{ money(g.saved, g.currency) }} of {{ money(g.target, g.currency) }}{% if g.target_date %} by {{ g.target_date }}{% endif %}</span>
+    <div class="meter"><i style="width:{{ (g.pct * 100)|round(1) }}%"></i></div>
+    <div class="small">{% if g.left <= 0 %}<span class="ok">Reached!</span>{% elif g.monthly_needed %}Put aside {{ money(g.monthly_needed, g.currency) }} a month{% if g.late %} <span class="bad">(target date passed)</span>{% endif %}{% endif %}</div>
+    <form class="inline" method="post" action="/goals/{{ g.id }}/add">{{ csrf_field(request) }}<input name="amount" size="7" placeholder="amount" aria-label="Amount" required><select name="member" aria-label="Who"><option value="">—</option>{% for m in members %}<option>{{ m }}</option>{% endfor %}</select><button class="mini" type="submit">Add</button></form>
+    {% with t_table='goals', t_id=g.id, t_next='/assets#goals' %}{% include "f2_trashbtn.html" %}{% endwith %}</div>
+  {% else %}<p class="small muted">A holiday, a new boiler, an emergency fund…</p>{% endfor %}
+  <form class="fbar" method="post" action="/goals">{{ csrf_field(request) }}<label>Goal<input name="name" required></label><label>Target<input name="target" required size="8"></label>
+    <label>Currency<input name="currency" size="4" placeholder="{{ home_currency }}"></label><label>By<input type="date" name="target_date"></label><button type="submit">Add goal</button></form>
+</section>
+</div>
+
+<section class="card" id="sharing">
+  <h2>Who pays what <span class="count">monthly share of recurring costs</span></h2>
+  {% if members %}
+  <p>{% for m, v in who.per_member.items() %}<b>{{ m }}</b> {{ money(v, who.currency) }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+  <form class="fbar" method="post" action="/shares">{{ csrf_field(request) }}
+    <label>Applies to<select name="target"><option value="*">everything (default)</option>{% for c in spend_categories %}<option value="category:{{ c }}">{{ c }}</option>{% endfor %}</select></label>
+    {% for m in members %}<label>{{ m }} %<input name="pct:{{ m }}" size="4"></label>{% endfor %}<button type="submit">Save split</button></form>
+  {% if shares %}<p class="small muted">Splits: {% for t, sp in shares.items() %}{{ 'default' if t == '*' else t }} = {% for m, p in sp.items() %}{{ m }} {{ p|round(1) }}%{{ ', ' if not loop.last }}{% endfor %}{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <h2 style="margin-top:12px">Settle up {{ today.year }}</h2>
+  {% if settle.transfers %}{% for t in settle.transfers %}<p><b>{{ t['from'] }}</b> owes <b>{{ t['to'] }}</b> {{ money(t.amount, settle.currency) }}</p>{% endfor %}
+  {% else %}<p class="small muted">All square. Log a payment with “How” set to <code>member:Name</code> to count who paid.</p>{% endif %}
+  {% else %}<p class="small muted">Add household members in <a href="/settings#members">Settings</a> first.</p>{% endif %}
+</section>
+{% endblock %}
