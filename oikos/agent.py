@@ -38,7 +38,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Callable
 
-from . import ask, config, insights, llm, persona as persona_mod, planner, store, vectors, watch
+from . import ask, config, i18n, insights, llm, persona as persona_mod, planner, store, vectors, watch
 from .fmt import day, money
 
 log = logging.getLogger("oikos.agent")
@@ -617,7 +617,25 @@ def _fallback(question: str, persona_name: str, today: date | None, reason: str,
 
 def run(question: str, persona: str = "normal", history: list[dict[str, Any]] | None = None,
         today: date | None = None, remember: bool = True) -> dict[str, Any]:
-    """Answer with the tool loop. Returns {answer, sources, steps, method, parity, persona, agent}."""
+    """Answer with the tool loop, in the question's language.
+    Returns {answer, sources, steps, method, parity, persona, agent[, language]}."""
+    question = (question or "").strip()[:1000]
+    q_en, lang = i18n.to_english(question)
+    res = _run_en(q_en, persona, history, today, remember=remember and not lang)
+    if lang:
+        vendors = sorted({v for v in (ask._vendor_of(s) for s in res.get("sources", [])) if v})
+        res = i18n.localize({**res, "question_en": q_en}, lang, vendors)
+        if remember:
+            try:
+                res["history_id"] = ask.record(question, res, res.get("persona", "normal"))
+            except Exception as exc:
+                log.info("could not record question: %s", exc)
+    return res
+
+
+def _run_en(question: str, persona: str = "normal", history: list[dict[str, Any]] | None = None,
+            today: date | None = None, remember: bool = True) -> dict[str, Any]:
+    """run() for an English question."""
     question = (question or "").strip()[:1000]
     persona_name = "uncle" if persona == "uncle" else "normal"
     if not question:

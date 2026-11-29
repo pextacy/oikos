@@ -8,7 +8,7 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-from . import config, extract, featdb, insights, llm, obligations, persona, planner, store, vectors
+from . import config, extract, featdb, i18n, insights, llm, obligations, persona, planner, store, vectors
 from .fmt import day, days_left, money
 
 ANSWER_SYSTEM = """You answer questions about a household's paperwork using ONLY the sources given.
@@ -433,12 +433,15 @@ def ask(question: str, persona_name: str = "normal", today: date | None = None, 
     question = question.strip()
     if not question:
         return {"answer": "Ask me something about your documents.", "sources": [], "method": "none"}
-    result = (_window_answer(question, today) or _list_answer(question, today)
-              or _spend_answer(question, today) or _retrieval_answer(question, today))
+    q_en, lang = i18n.to_english(question)          # any language in, English through the pipeline
+    result = (_window_answer(q_en, today) or _list_answer(q_en, today)
+              or _spend_answer(q_en, today) or _retrieval_answer(q_en, today))
+    vendors = sorted({v for v in (_vendor_of(s_) for s_ in result["sources"]) if v})
     if persona_name == "uncle":
-        vendors = sorted({v for v in (_vendor_of(s_) for s_ in result["sources"]) if v})
-        text, writer, report = persona.uncle(result["answer"], seed=question, vendors=vendors, kind="answer")
+        text, writer, report = persona.uncle(result["answer"], seed=q_en, vendors=vendors, kind="answer")
         result = {**result, "answer": text, "persona": "uncle", "parity": report, "writer": writer}
+    if lang:
+        result = i18n.localize({**result, "question_en": q_en}, lang, vendors)
     store.event("ask", f"Q: {question[:80]} -> {len(result['sources'])} sources")
     if remember:
         result["history_id"] = record(question, result, persona_name)
