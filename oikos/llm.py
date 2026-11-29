@@ -22,6 +22,7 @@ import logging
 import math
 import re
 import threading
+import shutil
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -207,6 +208,14 @@ def _detect() -> tuple[Backend | None, str]:
     if mode in ("auto", "local"):
         local_url = o.get("local_url", "http://127.0.0.1:11434")
         tags = _local_tags(local_url)
+        if tags is None and not _waited_local and shutil.which("ollama"):
+            # Just woken from sleep: the Ollama service may still be starting. Give it a moment once
+            # per process rather than fall over to the (paid) connector for the next ten minutes.
+            _waited_local.append(True)
+            deadline = time.monotonic() + float(config.get("ollama.local_wait_s", 8))
+            while tags is None and time.monotonic() < deadline:
+                time.sleep(1)
+                tags = _local_tags(local_url)
         if tags is not None:
             chat, extract, emb = _pick_local({**o, "local_url": local_url}, tags)
             b = Backend("local", local_url.rstrip("/"), chat, extract, emb, "api", tags)
@@ -215,6 +224,8 @@ def _detect() -> tuple[Backend | None, str]:
             return b, ""
         reason = f"no Ollama at {local_url}"
     if mode in ("auto", "gateway"):
+        if time.monotonic() < _gateway_bad.get("until", 0.0):
+            return None, (reason + "; " if reason else "") + f"Ollama connector: {_gateway_bad.get('why')}"
         base = gateway.base_url("ollama")
         if not base:
             return None, (reason + "; " if reason else "") + "no Ollama connector"
@@ -249,6 +260,10 @@ def backend(refresh: bool = False) -> Backend | None:
 def unavailable_reason() -> str:
     """Why backend() is None (for the status panel)."""
     return str(_backend_cache.get("reason") or "")
+
+
+_gateway_bad: dict[str, Any] = {}     # {until: monotonic, why}: the connector refused chats (e.g. no credits)
+_waited_local: list[bool] = []       # waited once for a local Ollama that is still starting
 
 
 def _invalidate() -> None:
@@ -305,6 +320,12 @@ def _post(b: Backend, path: str, body: dict[str, Any], timeout: float | None = N
                         _maybe_pull(b.base, model)
                 elif r.status_code in (401, 403) and b.kind == "gateway":
                     msg = f"{msg} ({gateway.explain(r.status_code)})"
+                if b.kind == "gateway" and path.endswith("chat") and r.status_code in (401, 402, 403):
+                    # No credits / not allowed: every chat will fail the same way. Stop using the
+                    # connector for a while (heuristics, or a local Ollama if one comes up, instead).
+                    _gateway_bad.update(until=time.monotonic() + float(config.get("ollama.gateway_bad_ttl_s", 900)),
+                                        why=f"HTTP {r.status_code}: {msg[:120]}")
+                    _invalidate()
                 raise OllamaError(r.status_code, msg)
             log.info("ollama %s HTTP %s: %s (retry %d)", path, r.status_code, msg[:120], attempt + 1)
         time.sleep(delay)
